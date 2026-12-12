@@ -34,7 +34,7 @@ body.wave { background: var(--bg); height: auto; min-height: 100%; }
   background: var(--card); border-bottom: 1px solid var(--line); min-height: 54px; flex: none; }
 .phone .statusbar + .wv .wv-top { padding-top: 6px; }
 .wv-top h1 { flex: 1; margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wv-top .back { border: 0; background: none; font-size: 28px; line-height: 1; padding: 0 6px 2px 0; color: var(--ocean); cursor: pointer; }
+.wv-top .back { border: 0; background: none; font-size: 30px; line-height: 1; width: 40px; height: 40px; margin: -6px 0 -6px -10px; padding: 0 0 3px; display: grid; place-items: center; color: var(--ocean); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .wv-top .logo { width: 28px; height: 28px; border-radius: 8px; }
 .wv-top .act { border: 0; background: var(--bg); border-radius: 10px; padding: 7px 11px; font-weight: 700; font-size: 13px; color: var(--ocean); cursor: pointer; }
 
@@ -67,7 +67,7 @@ body.wave { background: var(--bg); height: auto; min-height: 100%; }
 .w-search .swap2 { position: absolute; right: 0; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
   color: var(--ocean); display: grid; place-items: center; cursor: pointer; }
 .w-when { display: flex; gap: 8px; align-items: center; padding: 8px 16px 14px; }
-.w-when input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-weight: 600; background: var(--bg); color: var(--ink); }
+.w-when input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 600; background: var(--bg); color: var(--ink); }
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 13px; font-weight: 700; font-size: 13.5px; color: var(--ink); cursor: pointer; white-space: nowrap; }
 .chip.on { background: var(--ocean); border-color: var(--ocean); color: #fff; }
 .w-search .w-btn { border-radius: 0; }
@@ -211,3 +211,9 @@ body.wave { background: var(--bg); height: auto; min-height: 100%; }
 
 .wv .plat { white-space: nowrap; flex: none; }
 .w-stop b { min-width: 0; }
+
+/* phones: no callout / text selection while holding the swipe knob or the pay button */
+.swipe, .swipe .knob, .tk-hold { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.tk-hold { touch-action: none; }
+.w-site { display: block; text-align: center; margin: 22px 0 6px; font-size: 14px; color: var(--muted); }
+.w-site a { color: var(--ocean); font-weight: 700; text-decoration: none; }

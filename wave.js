@@ -114,7 +114,8 @@ function renderPlanTab() {
       <div><span class="ic" style="background:${bad.length ? '#fff4dc' : '#e8f5ec'};color:${bad.length ? '#8a5a00' : '#1d6b35'}">●</span><div class="grow">
         <div class="t1">${bad.length ? `Delays or works on ${bad.length} line${bad.length > 1 ? 's' : ''}` : 'Good service everywhere'}</div>
         <div class="t2">${bad.length ? bad.map(([i]) => LINES[i].badge).join(', ') : `All ${LINES.length} lines running`}</div></div></div>
-    </div>`);
+    </div>
+    <p class="w-site">Line maps, fares and news: <a href="index.html?full=1">full SolTrans website</a></p>`);
 }
 function computeResults() {
   if (state.pFrom === null || state.pTo === null) return [];

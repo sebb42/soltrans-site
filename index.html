@@ -7,6 +7,22 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icons/wave-180.png">
 <title>SolTrans · Wave</title>
+<script>
+/* Phones open the Wave app (times, swipe ride, tickets). "Full website" in Wave sets ?full=1, which is remembered;
+   tapping the Wave icon here forgets it again. Deep links (#line=… etc.) always stay on the website. */
+(function () {
+  var K = 'soltrans-full', q = new URLSearchParams(location.search), mem;
+  try {
+    if (q.has('full')) localStorage.setItem(K, '1');
+    mem = localStorage.getItem(K);
+  } catch (e) {}
+  if (q.has('full') || mem || location.hash.length > 1) return;
+  if (matchMedia('(max-width: 760px) and (pointer: coarse)').matches) location.replace('wave.html');
+})();
+document.addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('.wave-link')) { try { localStorage.removeItem('soltrans-full'); } catch (x) {} }
+});
+</script>
 <script src="data.js"></script>
 <script src="shapes.js"></script>
 <script src="planner.js"></script>
