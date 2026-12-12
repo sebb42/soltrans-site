@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SolTrans">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="logos/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="logos/apple-touch-icon.png">
+<title>SolTrans · Lines</title>
+<meta name="claude:search" content="A transit network viewer listing train, tram and bus lines by operator. Pick a line to see its stops, run times, interchanges, a route map and a generated timetable. Clean white transit-app look with coloured line badges.">
+<script src="data.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --navy: #1b2f5e;
+    --ink: #1d2433;
+    --muted: #6b7385;
+    --line: #e4e7ee;
+    --bg: #f5f6f9;
+    --card: #ffffff;
+    --sun-1: #f7a531;
+    --sun-2: #f0663a;
+    --sun-3: #d63f8c;
+    --sun-4: #8a49d6;
+    --sun-5: #2f62d8;
+    --sunset: linear-gradient(90deg, var(--sun-1), var(--sun-2) 25%, var(--sun-3) 50%, var(--sun-4) 75%, var(--sun-5));
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
+    -webkit-tap-highlight-color: rgba(138, 73, 214, .12);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink); background: var(--bg); font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  button, .row, .chip, .ln, [data-line], [data-st] { touch-action: manipulation; }
+
+  /* ---------- header ---------- */
+  header {
+    position: relative; z-index: 10; background: #fff; flex: none;
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--line);
+  }
+  header::before { content: ""; display: block; height: 4px; background: var(--sunset); }
+  .bar { display: flex; align-items: center; gap: 18px; padding: 14px max(28px, env(safe-area-inset-right)) 14px max(28px, env(safe-area-inset-left)); }
+  .back { display: none; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--navy); }
+  .brand-name { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
+  .brand-name span {
+    background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .brand-sub { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+  .save-info { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
+  .save-info b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- layout ---------- */
+  .app { display: grid; grid-template-columns: 380px 1fr; flex: 1; min-height: 0; }
+  aside { background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  main { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 28px 36px 60px; min-width: 0; }
+  .net-row { display: none; }
+
+  .search { padding: 18px 20px 10px; }
+  .search input {
+    width: 100%; padding: 12px 14px 12px 40px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") no-repeat 13px center;
+    outline: none; transition: border-color .15s, background-color .15s;
+  }
+  .search input:focus { border-color: var(--sun-4); background-color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 20px 14px; border-bottom: 1px solid var(--line); }
+  .chip {
+    border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 11px;
+    font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+  }
+  .chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+  .list { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; flex: 1; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .group-title {
+    position: sticky; top: 0; background: rgba(255,255,255,.96); backdrop-filter: blur(4px);
+    padding: 14px 20px 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between;
+  }
+  .row {
+    display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center;
+    padding: 10px 20px; cursor: pointer; border-left: 3px solid transparent;
+  }
+  @media (hover: hover) { .row:hover { background: var(--bg); } }
+  .row.active { background: #f1effa; border-left-color: var(--sun-4); }
+  .row-title { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+  .row-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { padding: 30px 20px; color: var(--muted); }
+
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px;
+    padding: 0 8px; border-radius: 7px; font-weight: 800; font-size: 13px; letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .badge.round { border-radius: 999px; min-width: 26px; }
+  .badge.lg { height: 46px; min-width: 58px; font-size: 22px; border-radius: 11px; padding: 0 14px; }
+  .badge.lg.round { min-width: 46px; border-radius: 999px; }
+  .badge.sm { height: 20px; min-width: 24px; font-size: 11px; padding: 0 6px; border-radius: 5px; }
+  .badge.sm.round { min-width: 20px; }
+
+  /* ---------- detail ---------- */
+  .hero { display: flex; gap: 18px; align-items: center; }
+  .hero h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; line-height: 1.1; }
+  .hero .op { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .route { margin-top: 6px; color: var(--muted); font-size: 15px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 26px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; min-width: 120px; }
+  .stat .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .seg { display: inline-flex; background: #e9ebf1; border-radius: 10px; padding: 3px; margin-bottom: 18px; max-width: 100%; }
+  .seg button {
+    border: 0; background: transparent; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+    font-weight: 600; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(20,30,60,.12); }
+
+  .cols { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(320px, 1.1fr); gap: 24px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .card h3 { margin: 0; padding: 16px 20px; font-size: 15px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .card h3 small { color: var(--muted); font-weight: 500; font-size: 13px; }
+
+  /* stop list */
+  .stops { list-style: none; margin: 0; padding: 10px 0; }
+  .stop { display: grid; grid-template-columns: 58px 34px 1fr; align-items: stretch; min-height: 50px; }
+  .stop .t { text-align: right; padding-top: 13px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; }
+  .stop .t small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+  .stop .rail { position: relative; }
+  .stop .rail::before { content: ""; position: absolute; left: 15px; width: 5px; top: 0; bottom: 0; background: var(--c); }
+  .stop:first-child .rail::before { top: 22px; }
+  .stop:last-child .rail::before { bottom: calc(100% - 22px); }
+  .stop .rail::after {
+    content: ""; position: absolute; left: 10px; top: 14px; width: 15px; height: 15px; border-radius: 50%;
+    background: #fff; border: 4px solid var(--c); box-sizing: border-box;
+  }
+  .stop.term .rail::after { width: 19px; height: 19px; left: 8px; top: 12px; background: var(--c); border-color: var(--c); box-shadow: inset 0 0 0 4px #fff; }
+  .stop .n { padding: 13px 16px 10px 4px; border-bottom: 1px solid #f0f1f5; }
+  .stop:last-child .n { border-bottom: 0; }
+  .stop .nm { font-weight: 600; cursor: pointer; }
+  @media (hover: hover) { .stop .nm:hover { text-decoration: underline; } }
+  .stop .nm.unnamed { color: var(--muted); font-style: italic; font-weight: 500; }
+  .stop .x { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .stop .x .badge { cursor: pointer; }
+  .stop .dwell { font-size: 12px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+
+  /* map */
+  .leaflet-host { height: 460px; border-radius: 0 0 var(--radius) var(--radius); background: #eef0f4; z-index: 0; }
+  .leaflet-host.tall { height: 62vh; min-height: 420px; }
+  .map-off { padding: 40px; text-align: center; color: var(--muted); }
+  .leaflet-container { font-family: inherit; }
+  .stn-tip { font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 6px; box-shadow: 0 1px 4px rgba(20,30,60,.18); }
+  .stn-tip.term { font-weight: 800; }
+
+  .gt { display: inline-flex; align-items: center; gap: 8px; }
+  .gmark { display: inline-block; border-radius: 50%; flex: none; object-fit: cover; }
+  .gmark.mono { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; letter-spacing: -0.02em; }
+  .hero { position: relative; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px 22px 28px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--accent); }
+  .hero-text { flex: 1; min-width: 0; }
+  .brand-marks { display: flex; align-items: center; gap: 16px; }
+  .tla-mark { height: 54px; width: auto; }
+  .tt-card { margin-top: 24px; }
+
+  /* timetable */
+  .tt-controls { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); align-items: end; }
+  .tt-controls label { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .tt-controls input { width: 96px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
+  .tt-wrap { overflow-x: auto; }
+  table.tt { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+  table.tt th, table.tt td { padding: 7px 12px; border-bottom: 1px solid #f0f1f5; white-space: nowrap; }
+  table.tt th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; position: sticky; left: 0; background: #fff; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  table.tt td { text-align: right; }
+  table.tt tr:first-child td, table.tt tr:last-child td { font-weight: 700; }
+  .note { font-size: 12.5px; color: var(--muted); padding: 10px 20px 14px; }
+
+  .station-panel { margin-bottom: 24px; padding: 18px 20px; }
+  .station-panel h2 { margin: 0 0 4px; font-size: 22px; }
+  .station-panel .lines { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .station-panel .ln { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 6px 6px; cursor: pointer; background: #fff; font-size: 13.5px; font-weight: 600; }
+  @media (hover: hover) { .station-panel .ln:hover { border-color: var(--sun-4); } }
+  .rename { display: flex; gap: 8px; margin-top: 14px; max-width: 460px; }
+  .rename input { flex: 1; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; outline: none; }
+  .rename input:focus { border-color: var(--sun-4); }
+  .rename button { border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; color: #fff; background: var(--navy); cursor: pointer; }
+  .close { float: right; border: 0; background: var(--bg); border-radius: 8px; padding: 6px 10px; cursor: pointer; color: var(--muted); font-weight: 600; }
+
+  .welcome { max-width: 640px; margin: 3vh auto 28px; text-align: center; color: var(--muted); }
+  .welcome h1 { color: var(--navy); font-size: 34px; letter-spacing: -0.02em; margin: 18px 0 8px; }
+
+  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    /* phone: one screen at a time, the line list or the detail view */
+    .bar { gap: 12px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
+    .brand svg { width: 34px; height: 34px; }
+    .brand-name { font-size: 19px; }
+    .brand-sub { font-size: 10.5px; }
+    .save-info { display: none; }
+    .back {
+      display: none; align-items: center; gap: 4px; margin-left: auto; border: 0; background: var(--bg);
+      border-radius: 999px; padding: 8px 14px 8px 10px; font-weight: 700; font-size: 15px; color: var(--navy); cursor: pointer;
+    }
+    body.detail .back { display: inline-flex; }
+    .app { grid-template-columns: 1fr; }
+    aside { border-right: 0; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    body.detail aside { display: none; }
+    body:not(.detail) main { display: none; }
+    main { padding: 16px max(14px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+    .search { padding: 12px 16px 8px; }
+    .chips { padding: 4px 16px 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; padding: 7px 13px; font-size: 13.5px; }
+    .group-title, .row { padding-left: 16px; padding-right: 16px; }
+    .row { padding-top: 12px; padding-bottom: 12px; }
+    .net-row { display: flex; align-items: center; gap: 12px; margin: 10px 16px 4px; padding: 12px 14px; border: 1px solid var(--line);
+      border-radius: 12px; background: var(--bg); font-weight: 700; color: var(--navy); cursor: pointer; }
+    .net-row small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; }
+    /* inputs at 16px so iOS Safari doesn't zoom in on focus */
+    .search input, .tt-controls input, .rename input { font-size: 16px; }
+    .brand-marks { display: none; }
+    .hero { padding: 16px 16px 16px 20px; gap: 14px; }
+    .hero h1 { font-size: 22px; }
+    .hero .op { font-size: 11.5px; }
+    .route { font-size: 13.5px; }
+    .badge.lg { height: 40px; min-width: 48px; font-size: 19px; padding: 0 10px; }
+    .badge.lg.round { min-width: 40px; }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 16px; }
+    .stat { min-width: 0; padding: 9px 12px; }
+    .stat .v { font-size: 18px; }
+    .seg { display: flex; width: 100%; }
+    .seg button { flex: 1; min-width: 0; padding: 9px 10px; }
+    .cols { gap: 16px; }
+    .card h3 { padding: 14px 16px; }
+    .card h3 small { display: none; }
+    .stop { grid-template-columns: 46px 30px 1fr; }
+    .stop .rail::before { left: 12px; }
+    .stop .rail::after { left: 7px; }
+    .stop.term .rail::after { left: 5px; }
+    .stop .x .badge.sm { height: 24px; min-width: 28px; font-size: 12px; }
+    .leaflet-host { height: 340px; }
+    .leaflet-host.tall { height: 100%; min-height: 0; border-radius: var(--radius); }
+    .tt-card { margin-top: 16px; }
+    .tt-controls { padding: 12px 16px; gap: 10px; }
+    .tt-controls input { width: 100px; }
+    table.tt th { max-width: 140px; }
+    .station-panel { margin-bottom: 16px; padding: 16px; }
+    .station-panel h2 { font-size: 20px; }
+    .rename { max-width: none; }
+    .close { padding: 8px 12px; }
+    .welcome { display: none; }
+    main.home { display: flex; flex-direction: column; }
+    main.home .map { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    main.home .map h3 { display: none; }
+    main.home .map .leaflet-host { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="#">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f7a531"/><stop offset=".45" stop-color="#d63f8c"/><stop offset="1" stop-color="#2f62d8"/>
+        </linearGradient></defs>
+        <circle cx="20" cy="20" r="20" fill="url(#sg)"/>
+        <path d="M9 25a11 11 0 0 1 22 0Z" fill="#fff" opacity=".95"/>
+        <path d="M14.5 25a5.5 5.5 0 0 1 11 0Z" fill="#f7b733"/>
+        <rect x="7" y="27.5" width="26" height="2.6" rx="1.3" fill="#fff"/>
+      </svg>
+      <div>
+        <div class="brand-name"><span>Sol</span>Trans</div>
+        <div class="brand-sub">Network lines &amp; timetables</div>
+      </div>
+    </a>
+    <div class="save-info" id="saveInfo"></div>
+    <button class="back" id="back" type="button" aria-label="Back to lines"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Lines</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside>
+    <div class="search"><input id="q" type="search" placeholder="Search lines or stations" autocomplete="off"></div>
+    <div class="chips" id="chips"></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<script>
+const DATA = window.SOLTRANS;
+const ST = DATA.stations; // key -> [name|null, lat, lon]
+
+// ---------- operators ----------
+// logo: image in logos/ (round mark) · mono: fallback monogram · accent: brand colour(s) from the SolTrans docs
+const SUNSET = 'linear-gradient(135deg,#f7a531,#f0663a 30%,#d63f8c 55%,#8a49d6 80%,#2f62d8)';
+const GRID_LOGO = 'logos/grid_a.png'; // other options from the PDF: grid_b (palm), grid_c (G), grid_d (#)
+const GROUPS = [
+  { id: 'grid',  name: 'The Grid',          op: 'TLA', short: 'Grid',      logo: GRID_LOGO,             accent: SUNSET,    test: c => /^[A-P]\d?$/.test(c) },
+  { id: 'cr',    name: 'Crossrail',         op: 'TLA', short: 'Crossrail', mono: 'X',  monoBg: 'linear-gradient(135deg,#E8815F,#8B3A2A)', accent: 'linear-gradient(90deg,#E8815F,#8B3A2A)', test: c => /^TLA X/.test(c) },
+  { id: 'coast', name: 'Coastline',         op: 'TLA', short: 'Coastline', logo: 'logos/coastline.png', accent: 'linear-gradient(90deg,#00a2b1,#06355b)', test: c => /^(S|RE)\d/.test(c) },
+  { id: 'tram',  name: 'Trams & Shuttles',  op: 'TLA', short: 'Trams',     mono: 'T',  monoBg: SUNSET, accent: SUNSET, test: c => /^(T\d|LAX)/.test(c) },
+  { id: 'alta',  name: 'Alta InterCity',    op: 'TLA', short: 'Alta',      logo: 'logos/alta.png',      accent: 'linear-gradient(90deg,#c4552e,#032a49)', test: c => /^(IC|ICE)\d/.test(c) },
+  { id: 'tsd',   name: 'San Diego',         op: 'TSD', short: 'TSD',       mono: 'SD', monoBg: '#1b2f5e', accent: '#1b2f5e', test: c => /^(TSD|VM)/.test(c) },
+  { id: 'tps',   name: 'Palm Springs',      op: 'TPS', short: 'TPS',       mono: 'PS', monoBg: '#1b2f5e', accent: '#1b2f5e', test: c => /^DL/.test(c) },
+  { id: 'tsf',   name: 'San Francisco',     op: 'TSF', short: 'TSF',       mono: 'SF', monoBg: '#1b2f5e', accent: '#1b2f5e', test: c => /^(TSF|BART|MUNI|VTA|OAK|\dXX)/.test(c) },
+  { id: 'tsc',   name: 'Sacramento',        op: 'TSC', short: 'TSC',       mono: 'SC', monoBg: '#1b2f5e', accent: '#1b2f5e', test: c => /^TSC/.test(c) },
+  { id: 'mtn',   name: 'Utah & Nevada',     op: '',    short: 'UT/NV',     mono: 'UT', monoBg: '#1b2f5e', accent: '#1b2f5e', test: c => /^(SLC|PC|UTA|TLV)/.test(c) },
+  { id: 'other', name: 'Other',             op: '',    short: 'Other',     mono: '?',  monoBg: '#6b7385', accent: '#6b7385', test: () => true },
+];
+GROUPS.forEach(g => g.full = g.op ? `${g.op} · ${g.name}` : g.name);
+function groupMark(g, size = 22) {
+  if (g.logo) return `<img class="gmark" src="${g.logo}" width="${size}" height="${size}" alt="">`;
+  return `<span class="gmark mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .4)}px;background:${g.monoBg}">${g.mono}</span>`;
+}
+
+// natural order inside a group: S-Bahn, then RE, then IC, then ICE, then everything else by name/number
+const PREFIX_ORDER = ['S', 'RE', 'IR', 'IC', 'ICE', 'X'];
+function sortKey(L) {
+  const c = L.code.replace(/^(TSD|TSF|TSC|TLA|SLC|TLV)\s+/, '').trim().toUpperCase();
+  const m = c.match(/^([A-Z]*)\s*(\d*)\s*(.*)$/);
+  const pre = m[1], num = m[2] === '' ? -1 : +m[2];
+  const rank = PREFIX_ORDER.indexOf(pre);
+  return [rank < 0 ? 99 : rank, pre, num, m[3]];
+}
+const netOrder = (a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || byLineOrder(a, b);
+function byLineOrder(a, b) {
+  const x = sortKey(a), y = sortKey(b);
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] < y[i]) return -1;
+    if (x[i] > y[i]) return 1;
+  }
+  return 0;
+}
+const ROUND = new Set(['grid', 'tram']);
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const PAN = TOUCH ? 'drag to pan · pinch to zoom' : 'drag to pan · scroll to zoom';
+const PICK = TOUCH ? 'tap' : 'click';
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// your own names for stations the game auto-names (stored in this browser, keyed by position)
+let NAMES = {};
+try { NAMES = JSON.parse(localStorage.getItem('soltrans.names') || '{}'); } catch (e) {}
+const geoKey = k => `${ST[k][1].toFixed(4)},${ST[k][2].toFixed(4)}`;
+const stName = k => NAMES[geoKey(k)] || ST[k][0] || `Unnamed (${ST[k][1].toFixed(3)}, ${ST[k][2].toFixed(3)})`;
+const named = k => !!(NAMES[geoKey(k)] || ST[k][0]);
+function setName(k, v) {
+  v = v.trim();
+  if (v && v !== ST[k][0]) NAMES[geoKey(k)] = v; else delete NAMES[geoKey(k)];
+  try { localStorage.setItem('soltrans.names', JSON.stringify(NAMES)); } catch (e) {}
+}
+function textOn(hex) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 165 ? '#1d2433' : '#fff';
+}
+function hav(a, b) {
+  const R = 6371, toR = Math.PI / 180;
+  const [la1, lo1] = [ST[a][1] * toR, ST[a][2] * toR], [la2, lo2] = [ST[b][1] * toR, ST[b][2] * toR];
+  const h = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtMin = s => `${Math.round(s / 60)} min`;
+function fmtDur(s) { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }
+function clock(s) { s = ((s % 86400) + 86400) % 86400; const m = Math.round(s / 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+
+// ---------- build line models ----------
+const LINES = DATA.lines.map((L, i) => {
+  const pipe = L.name.indexOf('|');
+  let badge = pipe > 0 ? L.name.slice(0, pipe).trim() : L.code;
+  if (badge.length > 7) badge = L.code;
+  badge = badge.replace(/^(TSD|TSF|TSC|TLA|MUNI|BART|VTA|UTA|SLC|TLV)\s+/, '').trim() || L.code;
+  const title = pipe > 0 ? L.name.slice(pipe + 1).trim() : L.name;
+  const group = GROUPS.find(g => g.test(L.code, L.name));
+  const dirs = splitDirections(L.stops);
+  return { i, code: L.code, raw: L.name, badge, title, group, color: L.color, fg: textOn(L.color), stops: L.stops, dirs };
+});
+
+// A line in NIMBY Rails is one closed loop of stops. Split it into two directions at the turnaround.
+function splitDirections(stops) {
+  const n = stops.length, ids = stops.map(s => s[0]);
+  const mk = s => ({ k: s[0], arr: s[1], dep: s[2] });
+  if (n < 2) return [stops.map(mk)];
+  // termini of an out-and-back loop are visited once; everything else twice (or skipped one way)
+  const count = {};
+  ids.forEach(k => count[k] = (count[k] || 0) + 1);
+  const singles = ids.map((k, j) => j).filter(j => count[ids[j]] === 1);
+  let p = 0, q = -1;
+  if (singles.length >= 2) {
+    let best = -1;
+    for (const a of singles) for (const b of singles) if (a < b) {
+      const dist = hav(ids[a], ids[b]);
+      if (dist > best) { best = dist; p = a; q = b; }
+    }
+  } else { // ring line or unusual loop: split at the stop farthest from the start
+    q = 0;
+    for (let j = 1; j < n; j++) if (hav(ids[0], ids[j]) > hav(ids[0], ids[q])) q = j;
+    if (q === 0) q = Math.floor(n / 2);
+  }
+  // the save does not store the hop from the last stop back to stop 0: estimate it from the line's pace
+  let secs = 0, km = 0;
+  for (let j = 1; j < n; j++) { secs += stops[j][1] - stops[j - 1][2]; km += hav(ids[j - 1], ids[j]); }
+  const pace = km > 0 ? secs / km : 60;
+  const closeHop = Math.max(60, Math.round(hav(ids[n - 1], ids[0]) * pace));
+  const T = stops[n - 1][2] + closeHop;
+  // two laps of the loop, so any direction can be read as one contiguous slice
+  const laps = [];
+  for (let lap = 0; lap < 2; lap++) stops.forEach((s, j) => laps.push({
+    k: s[0], arr: (j === 0 && lap === 1 ? T : s[1] + lap * T), dep: s[2] + lap * T,
+    estimated: lap === 1 && j === 0,
+  }));
+  const a = laps.slice(p, q + 1), b = laps.slice(q, p + n + 1);
+  // normalise times so each direction starts at 0
+  const norm = arr => { const o = arr[0].dep; return arr.map((s, j) => ({ ...s, arr: j === 0 ? 0 : s.arr - o, dep: s.dep - o, estimated: s.estimated && j > 0 })); };
+  return [norm(a), norm(b)];
+}
+
+// station -> lines serving it
+const AT = {};
+LINES.forEach(L => L.stops.forEach(s => { (AT[s[0]] ||= new Set()).add(L.i); }));
+
+// ---------- state ----------
+let state = { group: 'all', q: '', line: null, dir: 0, station: null, first: '06:00', every: 15, trips: 6 };
+
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  state.line = p.has('line') ? +p.get('line') : null;
+  state.dir = +(p.get('dir') || 0);
+  state.station = p.get('st');
+  state.map = p.has('map');
+  document.body.classList.toggle('detail', state.line !== null || !!state.station || state.map);
+}
+function go(params) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined) p.set(k, v);
+  location.hash = p.toString();
+}
+
+// ---------- render: sidebar ----------
+function badgeHTML(L, size = '') {
+  const round = ROUND.has(L.group.id) && L.badge.length <= 2 ? ' round' : '';
+  return `<span class="badge ${size}${round}" style="background:${L.color};color:${L.fg}">${esc(L.badge)}</span>`;
+}
+function endpoints(L) {
+  const d = L.dirs[0];
+  return `${stName(d[0].k)} ↔ ${stName(d[d.length - 1].k)}`;
+}
+function renderChips() {
+  const present = GROUPS.filter(g => LINES.some(L => L.group === g));
+  $('#chips').innerHTML = [`<button class="chip ${state.group === 'all' ? 'on' : ''}" data-g="all">All ${LINES.length}</button>`]
+    .concat(present.map(g => `<button class="chip ${state.group === g.id ? 'on' : ''}" data-g="${g.id}">${g.short}</button>`)).join('');
+}
+function renderList() {
+  const q = state.q.trim().toLowerCase();
+  const match = L => !q || L.raw.toLowerCase().includes(q) || L.code.toLowerCase().includes(q) ||
+    L.stops.some(s => stName(s[0]).toLowerCase().includes(q));
+  let html = '';
+  for (const g of GROUPS) {
+    if (state.group !== 'all' && state.group !== g.id) continue;
+    const ls = LINES.filter(L => L.group === g && match(L)).sort(byLineOrder);
+    if (!ls.length) continue;
+    html += `<div class="group-title"><span class="gt">${groupMark(g, 20)}${esc(g.full)}</span><span>${ls.length}</span></div>`;
+    html += ls.map(L => `<div class="row ${state.line === L.i ? 'active' : ''}" data-line="${L.i}">
+      ${badgeHTML(L)}<div><div class="row-title">${esc(L.title)}</div><div class="row-sub">${esc(endpoints(L))}</div></div></div>`).join('');
+  }
+  const net = `<div class="net-row" data-map><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1b2f5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg><div>Network map<small>All ${LINES.length} lines on one map</small></div></div>`;
+  $('#list').innerHTML = (q ? '' : net) + (html || '<div class="empty">No lines match.</div>');
+}
+
+// ---------- render: main ----------
+function renderMain() {
+  const m = $('#main');
+  const L = LINES[state.line];
+  let html = '';
+  m.scrollTop = 0;
+  m.classList.toggle('home', !L && !(state.station && ST[state.station]));
+  if (state.station && ST[state.station]) html += stationPanel(state.station);
+  if (!L) {
+    if (!html) html = welcome();
+    else html += `<div class="card map"><h3>Network map</h3><div id="map" class="leaflet-host"></div></div>`;
+    m.innerHTML = html;
+    drawMap(null, null);
+    return;
+  }
+  const dir = L.dirs[Math.min(state.dir, L.dirs.length - 1)];
+  const last = dir[dir.length - 1];
+  let km = 0; for (let j = 1; j < dir.length; j++) km += hav(dir[j - 1].k, dir[j].k);
+  const speed = last.arr > 0 ? km / (last.arr / 3600) : 0;
+
+  const g = L.group;
+  html += `<div class="hero" style="--accent:${g.accent}">${badgeHTML(L, 'lg')}<div class="hero-text">
+      <div class="op">${esc(g.full)} · ${esc(L.code)}</div>
+      <h1>${esc(L.title)}</h1>
+      <div class="route">${esc(endpoints(L))}</div></div>
+      <div class="brand-marks">${g.op === 'TLA' ? '<img class="tla-mark" src="logos/tla.png" alt="TLA">' : ''}${groupMark(g, 64)}</div></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Stops</div><div class="v">${dir.length}</div></div>
+      <div class="stat"><div class="k">Journey time</div><div class="v">${fmtDur(last.arr)}</div></div>
+      <div class="stat"><div class="k">Distance (straight-line)</div><div class="v">${km.toFixed(1)} km</div></div>
+      <div class="stat"><div class="k">Avg. speed</div><div class="v">${Math.round(speed)} km/h</div></div>
+      <div class="stat"><div class="k">Round trip</div><div class="v">${fmtDur(roundTrip(L))}</div></div>
+    </div>`;
+  if (L.dirs.length > 1) {
+    html += `<div class="seg">${L.dirs.map((d, j) =>
+      `<button class="${j === state.dir ? 'on' : ''}" data-dir="${j}">→ ${esc(stName(d[d.length - 1].k))}</button>`).join('')}</div>`;
+  }
+  html += `<div class="cols">
+    <div class="card"><h3>Stops <small>min from departure</small></h3><ol class="stops">${dir.map((s, j) => stopHTML(L, s, j, dir.length)).join('')}</ol></div>
+    <div>
+      <div class="card map"><h3>Map <small>${PAN} · ${PICK} a station</small></h3><div id="map" class="leaflet-host"></div></div>
+      <div class="card tt-card">${timetableHTML(L, dir)}</div>
+    </div></div>`;
+  m.innerHTML = html;
+  m.scrollTop = 0;
+  drawMap(L, dir);
+}
+
+function roundTrip(L) {
+  return L.dirs.reduce((t, d) => t + d[d.length - 1].arr, 0);
+}
+
+function stopHTML(L, s, j, n) {
+  const others = [...(AT[s.k] || [])].filter(i => i !== L.i).map(i => LINES[i]).sort(netOrder);
+  const dwell = s.dep - s.arr;
+  const t = j === 0 ? 0 : s.arr;
+  return `<li class="stop ${j === 0 || j === n - 1 ? 'term' : ''}" style="--c:${L.color}">
+    <div class="t">${j === 0 ? 'dep' : Math.round(t / 60)}${j === 0 ? '' : '<small>min</small>'}</div>
+    <div class="rail"></div>
+    <div class="n"><span class="nm ${named(s.k) ? '' : 'unnamed'}" data-st="${s.k}">${esc(stName(s.k))}</span>${
+      j > 0 && j < n - 1 && dwell >= 90 ? `<span class="dwell">${Math.round(dwell / 60)} min stop</span>` : ''}${
+      s.estimated ? '<span class="dwell">time estimated</span>' : ''}
+      ${others.length ? `<div class="x">${others.slice(0, 10).map(o => `<span data-line="${o.i}" title="${esc(o.raw)}">${badgeHTML(o, 'sm')}</span>`).join('')}${others.length > 10 ? `<span class="dwell">+${others.length - 10}</span>` : ''}</div>` : ''}
+    </div></li>`;
+}
+
+// ---------- map (Leaflet + OpenStreetMap) ----------
+let MAP = null;
+function drawMap(line, dir) {
+  const el = document.getElementById('map');
+  if (MAP) { MAP.remove(); MAP = null; }
+  if (!el || !el.offsetParent) return; // hidden (phone list view): drawn when shown
+  const LF = window.L;
+  if (!LF) { el.innerHTML = '<div class="map-off">The map needs an internet connection to load OpenStreetMap.</div>'; return; }
+  const map = LF.map(el);
+  const light = LF.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 16, attribution: 'Basemap &copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+  const lightLabels = LF.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'shadowPane' });
+  const osm = LF.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+  const lightGroup = LF.layerGroup([light, lightLabels]);
+  lightGroup.addTo(map);
+  LF.control.layers({ 'Light': lightGroup, 'OpenStreetMap': osm }, null, { position: 'topright' }).addTo(map);
+  const ll = k => [ST[k][1], ST[k][2]];
+  const tip = O => `<b>${esc(O.badge)}</b> ${esc(O.title)}`;
+
+  // every other line, as context (click one to open it)
+  for (const O of LINES) {
+    if (O === line) continue;
+    LF.polyline(O.dirs[0].map(s => ll(s.k)), { color: O.color, weight: line ? 2.5 : 3.5, opacity: line ? 0.35 : 0.85 })
+      .bindTooltip(tip(O), { sticky: true }).on('click', () => go({ line: O.i, dir: 0 })).addTo(map);
+  }
+
+  if (line) {
+    const pts = dir.map(s => ll(s.k));
+    LF.polyline(pts, { color: '#fff', weight: 11, opacity: 0.9 }).addTo(map);
+    LF.polyline(pts, { color: line.color, weight: 6 }).addTo(map);
+    dir.forEach((s, j) => {
+      const term = j === 0 || j === dir.length - 1;
+      LF.circleMarker(ll(s.k), { radius: term ? 7 : 5, color: term ? '#1d2433' : line.color, weight: 3, fillColor: '#fff', fillOpacity: 1 })
+        .bindTooltip(esc(stName(s.k)), { permanent: term, direction: 'right', offset: [8, 0], className: term ? 'stn-tip term' : 'stn-tip' })
+        .on('click', () => go({ line: state.line, dir: state.dir, st: s.k })).addTo(map);
+    });
+    map.fitBounds(LF.latLngBounds(pts), { padding: [36, 36] });
+  } else {
+    const keys = Object.keys(AT);
+    const dots = LF.layerGroup(keys.map(k => LF.circleMarker(ll(k), { radius: 3.5, color: '#1d2433', weight: 1.5, fillColor: '#fff', fillOpacity: 1 })
+      .bindTooltip(esc(stName(k)), { direction: 'right', offset: [6, 0], className: 'stn-tip' })
+      .on('click', () => go({ st: k }))));
+    const toggleDots = () => map.getZoom() >= 9 ? dots.addTo(map) : dots.remove();
+    map.on('zoomend', toggleDots);
+    if (state.station && ST[state.station]) {
+      LF.circleMarker(ll(state.station), { radius: 9, color: '#d63f8c', weight: 4, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
+      map.setView(ll(state.station), 13);
+    } else {
+      map.fitBounds(LF.latLngBounds(keys.map(ll)), { padding: [20, 20] });
+    }
+    toggleDots();
+  }
+  MAP = map;
+}
+
+function timetableHTML(L, dir) {
+  const [hh, mm] = state.first.split(':').map(Number);
+  const start = (hh * 60 + mm) * 60, every = Math.max(1, state.every) * 60, trips = Math.min(Math.max(1, state.trips), 24);
+  const rows = dir.map((s, j) => {
+    const t = j === 0 ? s.dep : s.arr;
+    return `<tr><th title="${esc(stName(s.k))}">${esc(stName(s.k))}</th>${
+      Array.from({ length: trips }, (_, i) => `<td>${clock(start + i * every + t)}</td>`).join('')}</tr>`;
+  }).join('');
+  return `<h3>Timetable <small>fictional · built from in-game run times</small></h3>
+    <div class="tt-controls">
+      <label>First departure<input type="time" id="ttFirst" value="${state.first}"></label>
+      <label>Every (min)<input type="number" id="ttEvery" min="1" max="240" value="${state.every}"></label>
+      <label>Trips<input type="number" id="ttTrips" min="1" max="24" value="${state.trips}"></label>
+    </div>
+    <div class="tt-wrap"><table class="tt">${rows}</table></div>
+    <div class="note">Run and dwell times come from the line in your save; departure pattern is yours to set.</div>`;
+}
+
+function stationPanel(k) {
+  const ls = [...(AT[k] || [])].map(i => LINES[i]).sort(netOrder);
+  return `<div class="card station-panel"><button class="close" data-close>Close</button>
+    <div class="op" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Station</div>
+    <h2>${esc(stName(k))}</h2>
+    <div style="color:var(--muted);font-size:13px">${ST[k][1].toFixed(5)}, ${ST[k][2].toFixed(5)} · ${ls.length} line${ls.length === 1 ? '' : 's'}${
+      ST[k][0] ? '' : ' · auto-named in game, name not stored in the save'}</div>
+    <form class="rename" data-rename="${k}">
+      <input name="nm" value="${esc(named(k) ? stName(k) : '')}" placeholder="${ST[k][0] ? esc(ST[k][0]) : 'Give this station a name'}">
+      <button type="submit">Save name</button>
+    </form>
+    <div class="lines">${ls.map(L => `<div class="ln" data-line="${L.i}">${badgeHTML(L, 'sm')}${esc(L.title)}</div>`).join('')}</div></div>`;
+}
+
+function welcome() {
+  const groups = GROUPS.filter(g => LINES.some(L => L.group === g)).length;
+  return `<div class="welcome">
+    <svg width="72" height="72" viewBox="0 0 40 40"><use href="#"/><circle cx="20" cy="20" r="20" fill="url(#sg)"/><path d="M9 25a11 11 0 0 1 22 0Z" fill="#fff"/><path d="M14.5 25a5.5 5.5 0 0 1 11 0Z" fill="#f7b733"/><rect x="7" y="27.5" width="26" height="2.6" rx="1.3" fill="#fff"/></svg>
+    <h1>${LINES.length} lines across ${groups} operators</h1>
+    <p>Pick a line to see its stops, route map and a timetable built from the run times in your NIMBY Rails save. ${TOUCH ? 'Tap' : 'Click'} any station to see every line that serves it.</p></div>
+    <div class="card map"><h3>Network map <small>${PICK} a line to open it · ${PAN}</small></h3><div id="map" class="leaflet-host tall"></div></div>`;
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#back')) { go({}); return; }
+  if (t.closest('[data-map]')) { go({ map: 1 }); return; }
+  const chip = t.closest('[data-g]'); if (chip) { state.group = chip.dataset.g; renderChips(); renderList(); return; }
+  const dirB = t.closest('[data-dir]'); if (dirB) { go({ line: state.line, dir: dirB.dataset.dir, st: state.station }); return; }
+  if (t.closest('[data-close]')) { go({ line: state.line, dir: state.dir }); return; }
+  const st = t.closest('[data-st]'); if (st) { go({ line: state.line, dir: state.dir, st: st.dataset.st }); return; }
+  const ln = t.closest('[data-line]'); if (ln) { go({ line: ln.dataset.line, dir: 0 }); return; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { state.q = e.target.value; renderList(); }
+  if (e.target.id === 'ttFirst' && e.target.value) { state.first = e.target.value; refreshTT(); }
+  if (e.target.id === 'ttEvery') { state.every = +e.target.value || 15; refreshTT(); }
+  if (e.target.id === 'ttTrips') { state.trips = +e.target.value || 6; refreshTT(); }
+});
+function refreshTT() {
+  const L = LINES[state.line]; if (!L) return;
+  const dir = L.dirs[Math.min(state.dir, L.dirs.length - 1)];
+  const tbl = document.querySelector('.tt-wrap');
+  const tmp = document.createElement('div'); tmp.innerHTML = timetableHTML(L, dir);
+  tbl.replaceWith(tmp.querySelector('.tt-wrap'));
+}
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-rename]'); if (!f) return;
+  e.preventDefault();
+  setName(f.dataset.rename, f.nm.value);
+  renderList(); renderMain();
+});
+window.addEventListener('resize', () => {
+  if (MAP) MAP.invalidateSize();
+  else if (document.getElementById('map')?.offsetParent) renderMain();
+});
+window.addEventListener('hashchange', () => { readHash(); renderList(); renderMain(); });
+
+$('#saveInfo').innerHTML = `From save <b>${esc(DATA.save)}</b><br>saved ${esc(DATA.saved)}`;
+readHash(); renderChips(); renderList(); renderMain();
+</script>
+</body>
+</html>
