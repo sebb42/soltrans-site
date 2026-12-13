@@ -234,7 +234,12 @@ function renderTicketsTab() {
     ${!passes.length && !valid.length ? `<div class="w-card empty-state"><b>No tickets yet</b>Plan a trip and buy a ticket, or just check in with Wave Ride and we'll charge the best fare.</div>` : ''}
     <div class="w-h">Passes</div>
     <div class="w-card w-list">${['freepass', 'local', 'halfpass'].map(id => `<button data-buy-pass="${id}"><span class="ic">${ICON.ticket}</span>
-      <div class="grow"><div class="t1">${P[id].name}</div><div class="t2">${dollars(P[id].price.month)}/month · ${esc(P[id].blurb)}</div></div><span class="chev">›</span></button>`).join('')}</div>
+      <div class="grow"><div class="t1">${P[id].name}</div><div class="t2">${id === 'local' ? 'from ' : ''}${dollars(P[id].price.month)}/month · ${esc(P[id].blurb)}</div></div><span class="chev">›</span></button>`).join('')}</div>
+    <div class="w-h">Day passes</div>
+    <div class="w-card w-list">
+      <button data-buy-pass="local" data-period="day"><span class="ic">${ICON.ticket}</span><div class="grow"><div class="t1">Local Day</div><div class="t2">Every line of one city for a day · from ${money(Math.min(...Object.values(FARES.LOCAL).filter(x => x.day).map(x => x.day)))} · ${Math.round((1 - FARES.WEEKEND) * 100)}% off on weekends</div></div><span class="chev">›</span></button>
+      <button data-buy-pass="freepass" data-period="day"><span class="ic">${ICON.ticket}</span><div class="grow"><div class="t1">FreePass Day</div><div class="t2">${dollars(P.freepass.price.day)} · every line up to InterCity, ICE half price</div></div><span class="chev">›</span></button>
+    </div>
     ${used.length ? `<p class="muted" style="text-align:center;font-size:13px">${used.length} used ticket${used.length > 1 ? 's' : ''} · see them in the <a href="index.html#wallet">website wallet</a></p>` : ''}`);
 }
 function daySummaryHTML() {

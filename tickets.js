@@ -113,6 +113,7 @@ const todayISO = () => isoOf(new Date());
 const fmtDate = iso => new Date(iso + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const fmtShort = iso => new Date(iso + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 function passEnd(start, period) {
+  if (period === 'day') return start;
   const d = new Date(start + 'T12:00');
   if (period === 'year') d.setFullYear(d.getFullYear() + 1); else d.setMonth(d.getMonth() + 1);
   d.setDate(d.getDate() - 1);
@@ -175,17 +176,17 @@ function ticketHTML(t, { stamp = false } = {}) {
 function passHTML(p, { stamp = false } = {}) {
   const P = FARES.PASSES[p.product], today = todayISO();
   const state_ = p.end < today ? 'expired' : p.start > today ? 'future' : 'active';
-  const scope = p.product === 'local' ? FARES.OPS[p.op].name + ' · whole network'
+  const scope = p.product === 'local' ? FARES.OPS[p.op].name + ' · every line but long-distance'
     : p.product === 'freepass' ? 'Entire SolTrans network · incl. InterCity · ICE −50%' : '50% off singles & returns · incl. Alta';
   return `<article class="tk-pass ${p.product} ${state_}">
     <div class="tk-pass-top"><span class="brand-name tk-brand"><span>Sol</span>Trans</span>
-      <span class="tk-kind">${p.period === 'year' ? 'Annual' : 'Monthly'}</span></div>
+      <span class="tk-kind">${{ day: 'Day', year: 'Annual' }[p.period] || 'Monthly'}</span></div>
     <div class="tk-pass-body">
       <div class="tk-pass-name">${P.name}</div>
       <div class="tk-pass-scope">${esc(scope)}</div>
       <div class="tk-pass-grid">
         <div><div class="tk-lbl">Holder</div><b>${esc(p.name || 'You, probably')}</b></div>
-        <div><div class="tk-lbl">Valid</div><b>${fmtShort(p.start)} – ${fmtShort(p.end)}</b></div>
+        <div><div class="tk-lbl">Valid</div><b>${p.start === p.end ? fmtShort(p.start) : `${fmtShort(p.start)} – ${fmtShort(p.end)}`}</b></div>
       </div>
       <div class="tk-pass-foot"><span class="tk-id">${p.id}</span>${state_ === 'active' ? '<span class="tk-live"><i></i>Valid today</span>' : state_ === 'future' ? '<span class="tk-live soon">Starts ' + fmtShort(p.start) + '</span>' : ''}</div>
     </div>
@@ -220,9 +221,9 @@ function openBuy(j) {
      <span class="tk-chain">${BUY.snap.lines.map(snapBadge).join('<span class="sep">›</span>')}</span>`);
   renderChoose();
 }
-function openPass(product, op) {
+function openPass(product, op, period = 'month') {
   const P = FARES.PASSES[product];
-  BUY = { kind: 'pass', product, o: { period: 'month', op: op || 'TLA', start: todayISO(), name: '', pay: 'wave' }, step: 'choose' };
+  BUY = { kind: 'pass', product, o: { period, op: op || 'TLA', start: todayISO(), name: '', pay: 'wave' }, step: 'choose' };
   modalShell('Get a pass', P.name, esc(P.blurb));
   renderChoose();
 }
@@ -238,7 +239,8 @@ const soundIcon = () => SFX.enabled()
   ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>'
   : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>';
 
-const price = () => BUY.kind === 'pass' ? FARES.PASSES[BUY.product].price[BUY.o.period] : FARES.quote(BUY.j, BUY.o).total;
+const passTotal = () => FARES.passPrice(BUY.product, BUY.o.period, BUY.o.op, BUY.o.start);
+const price = () => BUY.kind === 'pass' ? passTotal() : FARES.quote(BUY.j, BUY.o).total;
 const seg = (key, opts) => `<div class="seg tk-seg">${opts.map(([v, label]) =>
   `<button class="${BUY.o[key] === v ? 'on' : ''}" data-opt="${key}" data-val="${v}">${label}</button>`).join('')}</div>`;
 const payHTML = () => `<div class="tk-row"><div class="tk-lbl">Pay with</div><div class="tk-pay">${PAY.map(p => `
@@ -267,8 +269,8 @@ function renderChoose() {
       ${stepper('adults', 'Adults', '16+', o.kids ? 0 : 1)}
       ${stepper('kids', 'Children', '6–15 · half price · under 6 ride free', o.adults ? 0 : 1)}
     </div>
-    ${q.hasIce ? `<label class="tk-check-row"><input type="checkbox" data-opt-check="reservation" ${o.reservation ? 'checked' : ''}>
-      <span><b>Reserve seats on the ICE</b><small>${money(FARES.RESERVATION)} per person and trip. Not covered by passes.</small></span></label>` : ''}
+    ${q.canReserve ? `<label class="tk-check-row"><input type="checkbox" data-opt-check="reservation" ${o.reservation ? 'checked' : ''}>
+      <span><b>Reserve seats</b><small>${money(FARES.RESERVATION)} per person and trip. Not covered by passes.</small></span></label>` : ''}
     <div class="tk-row"><label class="tk-lbl" for="tkDate">Travel date</label><input type="date" id="tkDate" value="${o.date}" min="${todayISO()}"></div>
     ${payHTML()}
     <div class="tk-fare">${q.parts.map(p => `<div class="tk-fare-row"><span>${opPill(p.op)} <b>${esc(p.label)}</b> · ${esc(p.detail)}${p.notes.map(n => `<em>${esc(n)}</em>`).join('')}</span><span>${p.amount === 0 ? 'Included' : money(p.amount)}</span></div>`).join('')}
@@ -280,20 +282,26 @@ function renderChoose() {
 }
 
 function renderChoosePass() {
-  const o = BUY.o, P = FARES.PASSES[BUY.product], total = P.price[o.period];
-  const ops = FARES.opsWithLines();
-  const perMonth = o.period === 'year' ? total / 12 : total;
+  const o = BUY.o, F = FARES, ops = F.opsWithLines();
+  const periods = F.passPeriods(BUY.product, o.op);
+  if (!periods.includes(o.period)) o.period = 'month';
+  const total = passTotal(), perMonth = o.period === 'year' ? total / 12 : total;
+  const label = { day: 'Day', month: 'Monthly', year: 'Annual' };
+  const weekendDay = o.period === 'day' && BUY.product === 'local' && F.isWeekend(o.start);
+  const summary = o.period === 'day' ? `All day ${fmtShort(o.start)}${weekendDay ? ' · weekend price' : ''}`
+    : `${o.period === 'year' ? `Works out to ${money(perMonth)} a month` : 'No auto-renewal. You decide when to come back.'}<br>Valid ${fmtShort(o.start)} – ${fmtShort(passEnd(o.start, o.period))}`;
   $('#tkBody').innerHTML = `
-    <div class="tk-row"><div class="tk-lbl">Duration</div>${seg('period', [['month', `Monthly · ${money(P.price.month)}`], ['year', `Annual · ${money(P.price.year)}`]])}</div>
+    <div class="tk-row"><div class="tk-lbl">Duration</div>${seg('period', periods.map(p => [p, `${label[p]} · ${money(F.passPrice(BUY.product, p, o.op, o.start))}`]))}</div>
+    ${BUY.product === 'local' && periods.includes('day') ? `<div class="tk-quip">Local Day is ${Math.round((1 - F.WEEKEND) * 100)}% off on Saturdays and Sundays.</div>` : ''}
     ${BUY.product === 'local' ? `<div class="tk-row"><div class="tk-lbl">Your city</div><div class="tk-ops">${ops.map(([id, x]) =>
       `<button class="tk-op ${o.op === id ? 'on' : ''}" data-opt="op" data-val="${id}"><b>${id}</b><small>${esc(x.name.replace('Transit ', ''))}</small></button>`).join('')}</div></div>` : ''}
     <div class="tk-row tk-two">
-      <div><label class="tk-lbl" for="tkStart">Starts</label><input type="date" id="tkStart" value="${o.start}" min="${todayISO()}"></div>
+      <div><label class="tk-lbl" for="tkStart">${o.period === 'day' ? 'Day' : 'Starts'}</label><input type="date" id="tkStart" value="${o.start}" min="${todayISO()}"></div>
       <div><label class="tk-lbl" for="tkName">Name on pass</label><input type="text" id="tkName" value="${esc(o.name)}" placeholder="Optional" maxlength="40" autocomplete="off"></div>
     </div>
     ${payHTML()}
     <div class="tk-total"><div><div class="tk-lbl">Total</div><div class="tk-price" id="tkPrice">${money(total)}</div></div>
-      <div class="tk-summary">${o.period === 'year' ? `Works out to ${money(perMonth)} a month` : 'No auto-renewal. You decide when to come back.'}<br>Valid ${fmtShort(o.start)} – ${fmtShort(passEnd(o.start, o.period))}</div></div>
+      <div class="tk-summary">${summary}</div></div>
     ${holdHTML(total)}
     <div class="tk-demo">Pretend shop: no money changes hands. Press and hold (or hold Space) until it fills.</div>`;
 }
@@ -370,7 +378,7 @@ function success(t) {
   const pass = t.kind === 'pass';
   $('#tkBody').innerHTML = `<div class="tk-done">
       <svg class="tk-check" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="none" stroke="#1d6b35" stroke-width="4"/><path d="M19 33l9 9 17-19" fill="none" stroke="#1d6b35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <h3>${pass ? 'Welcome aboard. For a whole ' + (t.period === 'year' ? 'year' : 'month') + '.' : 'Have a good trip.'}</h3>
+      <h3>${pass ? 'Welcome aboard. For a whole ' + ({ day: 'day', year: 'year' }[t.period] || 'month') + '.' : 'Have a good trip.'}</h3>
       <p>${pass ? 'It\'s in your Wave wallet. See you on the train.' : 'It\'s in your Wave wallet.'}</p>
       <div class="tk-printer"><div class="tk-slot"></div><div class="tk-paper">${pass ? passHTML(t, { stamp: true }) : ticketHTML(t, { stamp: true })}</div></div>
       <div class="tk-actions"><a class="tk-btn ghost" href="#wallet" data-tk="wallet">View wallet</a><button class="tk-btn" data-tk="close">Done</button></div>
@@ -412,7 +420,7 @@ document.addEventListener('click', e => {
   const t = e.target;
   if (t.closest('[data-buy]')) { if (RESULTS[state.pSel]) openBuy(RESULTS[state.pSel]); e.stopPropagation(); return; }
   const bp = t.closest('[data-buy-pass]');
-  if (bp) { const sel = document.getElementById('passOp'); openPass(bp.dataset.buyPass, sel ? sel.value : null); e.stopPropagation(); return; }
+  if (bp) { const sel = document.getElementById('passOp'); openPass(bp.dataset.buyPass, bp.dataset.op || (sel ? sel.value : null), bp.dataset.period || 'month'); e.stopPropagation(); return; }
   const del = t.closest('[data-tk-del]');
   if (del) {
     const n = TICKETS.findIndex(x => x.id === del.dataset.tkDel);

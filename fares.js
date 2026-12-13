@@ -10,30 +10,53 @@ const FARES = (() => {
   // every: suggested minutes between trains.
   const RECOMMENDED = {
     tram:  { base: 1.75, km: 0.04, every: 10, why: 'Short hops: mostly the base price, a little for distance' },
-    metro: { base: 2.00, km: 0.06, every: 6,  why: 'City fare like LA Metro, distance part like BART' },
+    metro: { base: 1.50, km: 0.08, every: 6,  why: 'Low base so changing trains on the Grid costs little; distance part like BART' },
     air:   { base: 0,    km: 0,    every: 5,  why: 'Airport people movers are free (as at LAX); costs are covered by the airport' },
     x:     { base: 2.50, km: 0.08, every: 10, why: 'Cross-city express: a bit above metro, below S-Bahn per km' },
     s:     { base: 2.50, km: 0.10, every: 15, why: 'Commuter rail, close to Metrolink per km' },
     re:    { base: 3.00, km: 0.12, every: 30, why: 'Faster regional trains: slightly more than S per km' },
-    ic:    { base: 6.00, km: 0.12, every: 60, why: 'Like Amtrak Pacific Surfliner: LA–San Diego about $30' },
-    ice:   { base: 9.00, km: 0.16, every: 60, why: 'High speed: LA–SF about $110, cheaper than flying' },
+    ic:    { base: 8.00, km: 0.12, every: 60, why: 'Like Amtrak Pacific Surfliner: LA–San Diego about $30, clearly above RE' },
+    ice:   { base: 9.00, km: 0.16, every: 60, why: 'High speed: LA–SF about $100, cheaper than flying (use about $0.13 on lines over 850 km)' },
   };
   const FIRST = 1.5;              // 1st class surcharge, on S-Bahn, RE, Crossrail, IC and ICE
   const FIRST_MODES = new Set(['s', 're', 'x', 'ic', 'ice']);
   const CHILD = 0.5;
-  const RESERVATION = 5.00;       // ICE seat reservation
+  const RESERVATION = 5.00;       // seat reservation on ICE and long-distance trains
   // Fare caps and the City day ticket cover city lines only (metro, tram, airport shuttle), per city operator.
   // Crossrail, S-Bahn, RE and Alta always pay the fare; FreePass Local and HalfPass are for those riders.
   const CITY_MODES = new Set(['metro', 'tram', 'air']);
   const CAPS = { day: 7.50, week: 28.00, month: 100.00 };
   const PASSES = {
-    freepass: { name: 'FreePass', price: { month: 390, year: 3900 },
+    freepass: { name: 'FreePass', price: { day: 49, month: 390, year: 3900 },
       blurb: 'Every train and tram in the SolTrans family, InterCity included, as often as you like. Half price on ICE.' },
-    local: { name: 'FreePass Local', price: { month: 190, year: 1900 },
+    local: { name: 'FreePass Local', price: null, // per city, see LOCAL
       blurb: 'Everything one city operator runs: metro, tram, Crossrail, S-Bahn and RE, as often as you like.' },
     halfpass: { name: 'HalfPass', price: { month: 25, year: 250 },
       blurb: 'Half price on every single and return ticket, Alta included. Pays for itself in about four trips.' },
   };
+
+  // FreePass Local per city operator: monthly price (annual = 10 months) and Local Day (weekends 40% off).
+  // Priced from what a commuter would pay: about 30 typical regional trips a month, a Local Day about 3 trips.
+  // Palm Springs has only trams, so its city day ticket already is the day pass.
+  const LOCAL = {
+    TLA: { month: 190, day: 20 }, TSF: { month: 180, day: 18 }, TSD: { month: 150, day: 16 }, TSC: { month: 170, day: 22 },
+    UT: { month: 110, day: 12 }, TPS: { month: 70, day: null }, TLV: { month: 60, day: 8 },
+  };
+  PASSES.local.price = { month: Math.min(...Object.values(LOCAL).map(p => p.month)) }; // "from" price for lists
+  const isWeekend = iso => [0, 6].includes(new Date(iso + 'T12:00').getDay());
+  const WEEKEND = 0.6;
+  function passPeriods(product, op) {
+    if (product === 'halfpass') return ['month', 'year'];
+    if (product === 'local' && !(LOCAL[op] || {}).day) return ['month', 'year'];
+    return ['day', 'month', 'year'];
+  }
+  function passPrice(product, period, op, start) {
+    if (product !== 'local') return PASSES[product].price[period];
+    const p = LOCAL[op] || LOCAL.TLA;
+    if (period === 'year') return p.month * 10;
+    if (period === 'day' && start && isWeekend(start)) return Math.round(p.day * WEEKEND * 2) / 2;
+    return p[period];
+  }
 
   // ---------- operators ----------
   const OPS = {
@@ -89,11 +112,13 @@ const FARES = (() => {
   function quote(j, o) {
     const rides = j.legs.filter(x => !x.walk).map(x => {
       const L = LINES[x.line], km = rideKm(L.dirs[x.dir], x.i, x.j);
-      return { L, op: opOf(L), km, first: FIRST_MODES.has(modeOf(L)), city: CITY_MODES.has(modeOf(L)), ice: isICE(L) };
+      // ld: long-distance line (set in the admin page, e.g. the Eureka trains): like Alta, not in FreePass Local, seats can be reserved
+      return { L, op: opOf(L), km, first: FIRST_MODES.has(modeOf(L)), city: CITY_MODES.has(modeOf(L)), ice: isICE(L), ld: !!lineSettings(L).ld };
     });
     const allCity = rides.every(r => r.city);
     const hasAlta = rides.some(r => r.op === ALTA);
     const hasIce = rides.some(r => r.ice);
+    const canReserve = rides.some(r => r.ice || r.ld);
     const type = o.type === 'day' && !allCity ? 'single' : o.type; // City day ticket: city lines only
     const passes = passesOn(o.date);
     const free = passes.find(p => p.product === 'freepass');
@@ -120,7 +145,7 @@ const FARES = (() => {
       if (holder) {
         if (free && !r.ice) { mine = 0; notes.push('FreePass'); }
         else if (free) { mine = base / 2; notes.push('FreePass: ICE −50%'); }
-        else if (r.op !== ALTA && passes.some(x => x.product === 'local' && x.op === r.op)) { mine = 0; notes.push('FreePass Local'); }
+        else if (r.op !== ALTA && !r.ld && passes.some(x => x.product === 'local' && x.op === r.op)) { mine = 0; notes.push('FreePass Local'); }
         else if (half && type !== 'day') { mine = base / 2; notes.push('HalfPass −50%'); }
         if (canCap && r.city && mine > 0) {
           const s = spent(r.op, o.date), now = local[r.op] || 0;
@@ -134,11 +159,11 @@ const FARES = (() => {
       out.push({ op: r.op, label: r.op === ALTA ? (isICE(r.L) ? 'Alta ICE' : 'Alta InterCity') : OPS[r.op].name, detail, amount, notes, lines: [r.L] });
     }
     let reservation = 0;
-    if (hasIce && o.reservation) { reservation = RESERVATION * (o.adults + o.kids) * (type === 'return' ? 2 : 1); total += reservation; }
-    return { total: round(total), parts: out, reservation, hasAlta, hasIce, type, local, capped: canCap, dayOK: allCity,
+    if (canReserve && o.reservation) { reservation = RESERVATION * (o.adults + o.kids) * (type === 'return' ? 2 : 1); total += reservation; }
+    return { total: round(total), parts: out, reservation, hasAlta, hasIce, canReserve, type, local, capped: canCap, dayOK: allCity,
       noFirst: !rides.some(r => r.first) };
   }
 
-  return { OPS, PASSES, CAPS, CITY_MODES, RESERVATION, FIRST, CHILD, RECOMMENDED, ALTA,
+  return { OPS, PASSES, LOCAL, WEEKEND, passPrice, passPeriods, isWeekend, CAPS, CITY_MODES, RESERVATION, FIRST, CHILD, RECOMMENDED, ALTA,
     opOf, opAt, opsWithLines, quote, passesOn, isAlta, lineFare, lineKm, rideKm, rideFare, recommended };
 })();

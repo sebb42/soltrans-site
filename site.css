@@ -547,6 +547,9 @@
   .fare-list td { padding: 7px 20px; border-top: 1px solid var(--hair); }
   .fare-list td:not(:first-child), .fare-list th:not(:first-child) { text-align: right; white-space: nowrap; }
   .fare-list td small { color: var(--muted); margin-left: 4px; }
+  .fare-list th small { font-weight: 500; }
+  .day-passes td:first-child { white-space: nowrap; }
+  .link-btn { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--navy); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
   /* service updates */
   .upd { padding: 14px 20px; border-bottom: 1px solid var(--hair); border-left: 4px solid transparent; }

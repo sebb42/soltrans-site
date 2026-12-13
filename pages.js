@@ -271,23 +271,33 @@ function renderFares() {
   setMain(`<div class="page-head"><h1>Fares &amp; passes</h1><p>One ticket across every operator. Fair caps, simple passes, no surge pricing.</p></div>
     <div class="passes">
       <div class="card pass-card free"><div class="pc-name">${P.freepass.name}</div><div class="pc-price">${dollars(P.freepass.price.month)}<small>/month</small></div>
-        <p>${P.freepass.blurb}</p><ul><li>All operators, every line</li><li>Alta InterCity included, ICE half price</li><li>Annual: ${dollars(P.freepass.price.year)} (two months free)</li></ul>
+        <p>${P.freepass.blurb}</p><ul><li>All operators, every line</li><li>Alta InterCity included, ICE half price</li><li>Annual: ${dollars(P.freepass.price.year)} (two months free)</li><li>Just one day: ${dollars(P.freepass.price.day)}</li></ul>
         <button class="primary" data-buy-pass="freepass">Get FreePass</button></div>
-      <div class="card pass-card"><div class="pc-name">${P.local.name}</div><div class="pc-price">${dollars(P.local.price.month)}<small>/month</small></div>
-        <p>${P.local.blurb}</p><ul><li>One city operator, every line</li><li>Metro, tram, Crossrail, S-Bahn, RE</li><li>Annual: ${dollars(P.local.price.year)}</li></ul>
+      <div class="card pass-card"><div class="pc-name">${P.local.name}</div><div class="pc-price"><small>from </small>${dollars(P.local.price.month)}<small>/month</small></div>
+        <p>${P.local.blurb}</p><ul><li>Priced per city, see below</li><li>Not on Alta or long-distance trains</li><li>Annual: ten months' price</li></ul>
         <label class="pc-op">City ${opSelect}</label>
         <button class="primary" data-buy-pass="local">Get FreePass Local</button></div>
       <div class="card pass-card"><div class="pc-name">${P.halfpass.name}</div><div class="pc-price">${dollars(P.halfpass.price.month)}<small>/month</small></div>
         <p>${P.halfpass.blurb}</p><ul><li>50% off singles and returns</li><li>Works on InterCity and ICE too</li><li>Annual: ${dollars(P.halfpass.price.year)}</li></ul>
         <button class="primary" data-buy-pass="halfpass">Get HalfPass</button></div>
     </div>
+    <div class="card" style="margin-top:24px"><h3>Day passes &amp; FreePass Local <small>per city · Local Day ${Math.round((1 - F.WEEKEND) * 100)}% off on weekends</small></h3>
+      <table class="fare-list day-passes"><thead><tr><th>City</th><th>City day ticket<br><small>metro &amp; tram</small></th><th>Local Day<br><small>weekday · weekend</small></th><th>FreePass Local<br><small>month · year</small></th></tr></thead><tbody>
+        ${ops.map(([id, o]) => { const L = F.LOCAL[id] || {}, hasCity = LINES.some(x => F.opOf(x) === id && F.CITY_MODES.has(modeOf(x)));
+          return `<tr><td>${opPill(id)} ${esc(o.name.replace('Transit ', ''))}</td>
+          <td>${hasCity ? money(F.CAPS.day) : '<small>no city lines</small>'}</td>
+          <td>${L.day ? `<button class="link-btn" data-buy-pass="local" data-op="${id}" data-period="day">${money(L.day)}</button> · ${money(Math.round(L.day * F.WEEKEND * 2) / 2)}` : '<small>city day ticket covers it</small>'}</td>
+          <td><button class="link-btn" data-buy-pass="local" data-op="${id}">${dollars(L.month)}</button> · ${dollars(L.month * 10)}</td></tr>`; }).join('')}
+        <tr><td><b>Whole network</b></td><td></td><td colspan="2"><button class="link-btn" data-buy-pass="freepass" data-period="day">FreePass Day ${dollars(P.freepass.price.day)}</button> <small>every line up to InterCity, ICE half price</small></td></tr>
+      </tbody></table>
+      <div class="note">The City day ticket is offered when you buy a trip on city lines only. Local Day and FreePass Local cover every line one operator runs, except Alta and the long-distance trains (SF–Eureka).</div></div>
     <div class="fare-cols">
       <div class="card"><h3>How single fares work</h3><div class="prose">
         <p><b>Every line has two prices:</b> a base fare for getting on, and a small amount per km you ride.
           Metro and trams are mostly the base fare; S-Bahn, RE, InterCity and ICE add more per km. Change trains and the next line starts its own fare.
           The price of every line is in the list below.</p>
         <p><b>Kids:</b> 6–15 ride half price, under 6 ride free. <b>1st class:</b> ${Math.round((F.FIRST - 1) * 100)}% more, on S-Bahn, RE, Crossrail, InterCity and ICE.
-          <b>ICE:</b> reserve a seat for ${money(F.RESERVATION)}.</p></div></div>
+          <b>ICE and long-distance trains:</b> reserve a seat for ${money(F.RESERVATION)}.</p></div></div>
       <div class="card"><h3>Fare caps <small>city lines · per person, per city operator</small></h3>
         <table class="caps"><tbody>
           ${['day', 'week', 'month'].map(p => `<tr><th>${p === 'day' ? 'Per day' : p === 'week' ? 'Per week (Mon–Sun)' : 'Per month'}</th><td>${money(F.CAPS[p])}</td></tr>`).join('')}
