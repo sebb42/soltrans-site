@@ -1,33 +1,49 @@
-// SolTrans fares: local zones per city operator, distance fares on Alta (IC/ICE), fare caps and passes.
-// Placeholder prices until the real ones are set: change the constants below.
-// Uses LINES, ST, AT, hav, stName from app.js and TICKETS from tickets.js (only once functions run).
+// SolTrans fares, the way NIMBY Rails charges: every line has a base price plus a price per km, and each ride
+// costs base + per-km × distance on that line. Prices per line come from settings.js (edit them in admin.html);
+// a line without its own price uses the recommended one for its mode (metro, S-Bahn, ICE, …).
+// On top of the game's fares the site adds what the game can't: kids, 1st class, returns, day caps and passes.
+// Uses LINES, hav, modeOf, lineSettings from the other scripts (only once functions run).
 const FARES = (() => {
-  // ---------- price list ----------
-  const LOCAL_BASE = 2.50;        // Zone 1, and any trip within one zone
-  const PER_ZONE = 1.50;          // each extra zone passed through
-  const ALTA_BASE = 6.00, ALTA_PER_KM = 0.10, ICE_FACTOR = 1.3, RESERVATION = 5.00;
-  const FIRST_LOCAL = 1.5, FIRST_ALTA = 1.6;   // 1st class surcharge (no 1st class inside Zone 1)
+  // ---------- recommended prices per mode ----------
+  // A ladder modelled on real fares (LA Metro, BART, Metrolink, Amtrak, Swiss/German rail): the faster and
+  // longer the service, the higher the base, and long-distance rates stay low enough that 500 km doesn't cost a fortune.
+  // every: suggested minutes between trains.
+  const RECOMMENDED = {
+    tram:  { base: 1.75, km: 0.04, every: 10, why: 'Short hops: mostly the base price, a little for distance' },
+    metro: { base: 2.00, km: 0.06, every: 6,  why: 'City fare like LA Metro, distance part like BART' },
+    air:   { base: 0,    km: 0,    every: 5,  why: 'Airport people movers are free (as at LAX); costs are covered by the airport' },
+    x:     { base: 2.50, km: 0.08, every: 10, why: 'Cross-city express: a bit above metro, below S-Bahn per km' },
+    s:     { base: 2.50, km: 0.10, every: 15, why: 'Commuter rail, close to Metrolink per km' },
+    re:    { base: 3.00, km: 0.12, every: 30, why: 'Faster regional trains: slightly more than S per km' },
+    ic:    { base: 6.00, km: 0.12, every: 60, why: 'Like Amtrak Pacific Surfliner: LA–San Diego about $30' },
+    ice:   { base: 9.00, km: 0.16, every: 60, why: 'High speed: LA–SF about $110, cheaper than flying' },
+  };
+  const FIRST = 1.5;              // 1st class surcharge, on S-Bahn, RE, Crossrail, IC and ICE
+  const FIRST_MODES = new Set(['s', 're', 'x', 'ic', 'ice']);
   const CHILD = 0.5;
-  const ZONE1_KM = 12, RING_KM = 25, MAX_ZONE = 9; // Zone 1 within 12 km of the hub (or on an urban line), then a new zone every 25 km
-  const CAPS = { day: [7.50, 12.00], week: [30.00, 45.00], month: [150.00, 220.00] }; // [Zone 1 only, any zones]
+  const RESERVATION = 5.00;       // ICE seat reservation
+  // Fare caps and the City day ticket cover city lines only (metro, tram, airport shuttle), per city operator.
+  // Crossrail, S-Bahn, RE and Alta always pay the fare; FreePass Local and HalfPass are for those riders.
+  const CITY_MODES = new Set(['metro', 'tram', 'air']);
+  const CAPS = { day: 7.50, week: 28.00, month: 100.00 };
   const PASSES = {
     freepass: { name: 'FreePass', price: { month: 390, year: 3900 },
-      blurb: 'Every train, tram and Alta service in the SolTrans family, as often as you like.' },
+      blurb: 'Every train and tram in the SolTrans family, InterCity included, as often as you like. Half price on ICE.' },
     local: { name: 'FreePass Local', price: { month: 190, year: 1900 },
-      blurb: 'Your whole city network, all zones, as often as you like.' },
+      blurb: 'Everything one city operator runs: metro, tram, Crossrail, S-Bahn and RE, as often as you like.' },
     halfpass: { name: 'HalfPass', price: { month: 25, year: 250 },
       blurb: 'Half price on every single and return ticket, Alta included. Pays for itself in about four trips.' },
   };
 
   // ---------- operators ----------
   const OPS = {
-    TLA: { name: 'Transit Los Angeles', hub: 'Union Station', urban: /^([A-P]\d?|T\d|LAX)/ },
-    TSD: { name: 'Transit San Diego', hub: 'San Diego', urban: /^VM/ },
-    TPS: { name: 'Transit Palm Springs', hub: 'Palm Springs Central', urban: null },
-    TSF: { name: 'Transit San Francisco', hub: 'Transbay Transit Center', urban: /^(MUNI|OAK)/ },
-    TSC: { name: 'Transit Sacramento', hub: null, urban: null },
-    UT:  { name: 'Transit Utah', hub: 'Salt Lake Central', urban: /^(UTA|SLC Emma|PC)/ }, // name is a placeholder (WIP)
-    TLV: { name: 'Transit Las Vegas', hub: 'Las Vegas Station', urban: null },
+    TLA: { name: 'Transit Los Angeles' },
+    TSD: { name: 'Transit San Diego' },
+    TPS: { name: 'Transit Palm Springs' },
+    TSF: { name: 'Transit San Francisco' },
+    TSC: { name: 'Transit Sacramento' },
+    UT:  { name: 'Transit Utah' }, // name is a placeholder (WIP)
+    TLV: { name: 'Transit Las Vegas' },
   };
   const ALTA = 'ALTA';
   const isAlta = L => /^(TSF )?(IC|ICE)\d/.test(L.code);
@@ -37,33 +53,19 @@ const FARES = (() => {
     return { grid: 'TLA', cr: 'TLA', coast: 'TLA', tram: 'TLA', tsd: 'TSD', tps: 'TPS', tsf: 'TSF', tsc: 'TSC' }[L.group.id]
       || (/^TLV/.test(L.code) ? 'TLV' : L.group.id === 'mtn' ? 'UT' : 'TLA');
   }
+  const opsWithLines = () => Object.entries(OPS).filter(([id]) => LINES.some(L => opOf(L) === id));
+  const opAt = k => { const L = LINES.find(L => L.stops.some(s => s[0] === k)); return L ? opOf(L) : ALTA; };
 
-  // zone of every station, per operator
-  let ZONES = null;
-  function zones() {
-    if (ZONES) return ZONES;
-    ZONES = {};
-    for (const [op, o] of Object.entries(OPS)) {
-      const ls = LINES.filter(L => opOf(L) === op);
-      const count = {};
-      ls.forEach(L => new Set(L.stops.map(s => s[0])).forEach(k => count[k] = (count[k] || 0) + 1));
-      const keys = Object.keys(count);
-      if (!keys.length) continue;
-      let hub = o.hub && keys.find(k => stName(k) === o.hub);
-      if (!hub) hub = keys.reduce((a, b) => count[b] > count[a] ? b : a);
-      o.hubKey = hub;
-      const urban = new Set();
-      if (o.urban) ls.filter(L => o.urban.test(L.code)).forEach(L => L.stops.forEach(s => urban.add(s[0])));
-      const z = {};
-      for (const k of keys) {
-        const d = hav(k, hub);
-        z[k] = urban.has(k) || d <= ZONE1_KM ? 1 : Math.min(MAX_ZONE, 2 + Math.floor((d - ZONE1_KM) / RING_KM));
-      }
-      ZONES[op] = z;
-    }
-    return ZONES;
+  // ---------- price of one line ----------
+  const recommended = L => RECOMMENDED[modeOf(L)];
+  function lineFare(L) {
+    const o = lineSettings(L), r = recommended(L);
+    return { base: o.base ?? r.base, km: o.km ?? r.km };
   }
-  const zonesAt = k => Object.entries(zones()).filter(([, z]) => z[k]).map(([op, z]) => ({ op, name: OPS[op].name, zone: z[k] }));
+  // km along the line between stop positions i and j of direction d
+  function rideKm(d, i, j) { let km = 0; for (let n = i + 1; n <= j; n++) km += hav(d[n - 1].k, d[n].k); return km; }
+  const lineKm = L => Math.max(...L.dirs.map(d => rideKm(d, 0, d.length - 1)));
+  const rideFare = (L, km) => { const f = lineFare(L); return Math.round((f.base + f.km * km) * 20) / 20; }; // to 5 cents
 
   // ---------- wallet helpers ----------
   const wallet = () => (typeof TICKETS !== 'undefined' ? TICKETS : []);
@@ -82,27 +84,17 @@ const FARES = (() => {
   }
 
   // ---------- quote a journey ----------
-  // j: planner journey · o: { type: single|return|day, cls: 1|2, adults, kids, date, reservation }
+  // Each ride is priced on its own, as in the game. j: planner journey ·
+  // o: { type: single|return|day, cls: 1|2, adults, kids, date, reservation }
   function quote(j, o) {
-    const rides = j.legs.filter(x => !x.walk);
-    const parts = [];
-    for (const x of rides) {
-      const L = LINES[x.line], op = opOf(L), d = L.dirs[x.dir], visited = d.slice(x.i, x.j + 1).map(s => s.k);
-      const last = parts[parts.length - 1];
-      const part = last && last.op === op ? last : null;
-      if (op === ALTA) {
-        let km = 0; for (let n = 1; n < visited.length; n++) km += hav(visited[n - 1], visited[n]);
-        if (part) { part.km += km; part.ice ||= isICE(L); part.lines.push(L); }
-        else parts.push({ op, km, ice: isICE(L), lines: [L] });
-      } else {
-        const z = visited.map(k => (zones()[op] || {})[k] || 1);
-        if (part) { z.forEach(v => part.zs.add(v)); part.lines.push(L); part.lastZ = z[z.length - 1]; }
-        else parts.push({ op, zs: new Set(z), lines: [L], firstZ: z[0], lastZ: z[z.length - 1] });
-      }
-    }
-    const hasAlta = parts.some(p => p.op === ALTA);
-    const hasIce = parts.some(p => p.op === ALTA && p.ice);
-    const type = o.type === 'day' && hasAlta ? 'single' : o.type;
+    const rides = j.legs.filter(x => !x.walk).map(x => {
+      const L = LINES[x.line], km = rideKm(L.dirs[x.dir], x.i, x.j);
+      return { L, op: opOf(L), km, first: FIRST_MODES.has(modeOf(L)), city: CITY_MODES.has(modeOf(L)), ice: isICE(L) };
+    });
+    const allCity = rides.every(r => r.city);
+    const hasAlta = rides.some(r => r.op === ALTA);
+    const hasIce = rides.some(r => r.ice);
+    const type = o.type === 'day' && !allCity ? 'single' : o.type; // City day ticket: city lines only
     const passes = passesOn(o.date);
     const free = passes.find(p => p.product === 'freepass');
     const half = passes.find(p => p.product === 'halfpass');
@@ -112,50 +104,41 @@ const FARES = (() => {
     const round = v => Math.round(v * 100) / 100;
 
     let total = 0;
-    const out = [], local = {};
-    for (const p of parts) {
-      let base, label, detail;
-      if (p.op === ALTA) {
-        base = Math.round((ALTA_BASE + ALTA_PER_KM * p.km) * (p.ice ? ICE_FACTOR : 1) * (o.cls === 1 ? FIRST_ALTA : 1) * 10) / 10;
-        label = p.ice ? 'Alta ICE' : 'Alta InterCity';
-        detail = `${Math.round(p.km)} km${o.cls === 1 ? ' · 1st class' : ''}`;
-      } else {
-        // every zone the trip passes through counts (so a long ride across the outer zones isn't one flat fare)
-        // lowest fare guarantee: start and end in Zone 1 = Zone 1 fare, whatever route the train takes
-        if (p.firstZ === 1 && p.lastZ === 1) p.zs = new Set([1]);
-        p.zmin = Math.min(...p.zs); p.zmax = Math.max(...p.zs);
-        const tier = p.zmax > 1 ? 1 : 0;
-        base = type === 'day' ? CAPS.day[tier] : LOCAL_BASE + PER_ZONE * (p.zs.size - 1);
-        if (o.cls === 1 && p.zmax > 1) base *= FIRST_LOCAL;
-        label = OPS[p.op].name;
-        detail = (p.zmin === p.zmax ? `Zone ${p.zmin}` : `Zones ${p.zmin}–${p.zmax}`) + (type === 'day' ? ' · day pass' : '');
-        p.tier = tier;
+    const out = [], local = {}, dayDone = new Set();
+    for (const r of rides) {
+      let base = rideFare(r.L, r.km);
+      let detail = `${r.L.badge} · ${Math.round(r.km)} km`;
+      if (type === 'day') {
+        // City day ticket: the day cap of each city operator, charged once
+        base = dayDone.has(r.op) ? 0 : CAPS.day; dayDone.add(r.op);
+        detail += ' · City day ticket';
       }
+      if (o.cls === 1 && r.first) { base *= FIRST; detail += ' · 1st class'; }
       if (type === 'return') base *= 2;
       const notes = [];
-      // the pass holder (first adult)
-      let mine = base;
+      let mine = base; // the pass holder (first adult)
       if (holder) {
-        if (free) { mine = 0; notes.push('FreePass'); }
-        else if (p.op !== ALTA && passes.some(x => x.product === 'local' && x.op === p.op)) { mine = 0; notes.push('FreePass Local'); }
+        if (free && !r.ice) { mine = 0; notes.push('FreePass'); }
+        else if (free) { mine = base / 2; notes.push('FreePass: ICE −50%'); }
+        else if (r.op !== ALTA && passes.some(x => x.product === 'local' && x.op === r.op)) { mine = 0; notes.push('FreePass Local'); }
         else if (half && type !== 'day') { mine = base / 2; notes.push('HalfPass −50%'); }
-        if (canCap && p.op !== ALTA && mine > 0) {
-          const s = spent(p.op, o.date), c = p.tier;
-          const room = Math.max(0, Math.min(CAPS.day[c] - s.day, CAPS.week[c] - s.week, CAPS.month[c] - s.month));
+        if (canCap && r.city && mine > 0) {
+          const s = spent(r.op, o.date), now = local[r.op] || 0;
+          const room = Math.max(0, Math.min(CAPS.day - s.day, CAPS.week - s.week, CAPS.month - s.month) - now);
           if (room < mine) { notes.push(room === 0 ? 'Capped: free for the rest of the period' : `Capped (saves $${(mine - room).toFixed(2)})`); mine = room; }
         }
       }
       const amount = round(mine * holder + base * others);
-      if (p.op !== ALTA) local[p.op] = round((local[p.op] || 0) + mine * holder);
+      if (r.city) local[r.op] = round((local[r.op] || 0) + mine * holder); // counts toward the city cap
       total += amount;
-      out.push({ op: p.op, label, detail, amount, notes, lines: p.lines });
+      out.push({ op: r.op, label: r.op === ALTA ? (isICE(r.L) ? 'Alta ICE' : 'Alta InterCity') : OPS[r.op].name, detail, amount, notes, lines: [r.L] });
     }
     let reservation = 0;
     if (hasIce && o.reservation) { reservation = RESERVATION * (o.adults + o.kids) * (type === 'return' ? 2 : 1); total += reservation; }
-    return { total: round(total), parts: out, reservation, hasAlta, hasIce, type, local, capped: canCap,
-      onlyZone1: parts.every(p => p.op !== ALTA && Math.max(...p.zs) === 1) };
+    return { total: round(total), parts: out, reservation, hasAlta, hasIce, type, local, capped: canCap, dayOK: allCity,
+      noFirst: !rides.some(r => r.first) };
   }
 
-  return { OPS, PASSES, CAPS, LOCAL_BASE, PER_ZONE, ALTA_BASE, ALTA_PER_KM, ICE_FACTOR, RESERVATION, ZONE1_KM, RING_KM,
-    opOf, zonesAt, zones, quote, passesOn, isAlta };
+  return { OPS, PASSES, CAPS, CITY_MODES, RESERVATION, FIRST, CHILD, RECOMMENDED, ALTA,
+    opOf, opAt, opsWithLines, quote, passesOn, isAlta, lineFare, lineKm, rideKm, rideFare, recommended };
 })();

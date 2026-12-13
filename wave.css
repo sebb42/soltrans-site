@@ -122,7 +122,7 @@ body.wave { background: var(--bg); height: auto; min-height: 100%; }
 .w-dep .in { text-align: right; font-weight: 800; font-size: 17px; }
 .w-dep .in small { display: block; font-size: 11px; color: var(--on-dark-muted); font-weight: 600; }
 .w-dep .plat { background: #fff; color: var(--deep); }
-.w-board .mode { color: #fff; }
+.w-board .mode { color: #fff; --mode-ink: var(--deep); }
 .w-board .now { color: #f2c68e; }
 
 /* tab bar */
@@ -169,7 +169,8 @@ body.wave { background: var(--bg); height: auto; min-height: 100%; }
 .ride-hero p { margin: 6px 0 0; color: var(--on-dark); font-size: 14px; line-height: 1.45; }
 .ride-hero .big { font-family: var(--serif); font-size: 46px; line-height: 1; margin-top: 8px; }
 .ride-hero .big small { font-family: "DM Sans", sans-serif; font-size: 14px; color: var(--on-dark); margin-left: 6px; }
-.ride-hero .linetag .mode { color: #fff; }
+.ride-hero .linetag .mode { color: #fff; --mode-ink: var(--ocean); }
+.ride-hero.amber .linetag .mode { --mode-ink: var(--amber); }
 .ride-hero.amber { background: var(--amber); border-color: var(--amber); }
 .ride-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--on-dark); margin-top: 10px; }
 .ride-status i { width: 8px; height: 8px; border-radius: 50%; background: #7dffb0; animation: blink 1.4s infinite; }

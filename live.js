@@ -32,9 +32,10 @@ function along(path, f) {
 
 // every train running at time `now` (seconds since midnight). lines: optional Set of line indices
 function liveTrains(now, lines = null) {
-  const S = sched(), out = [];
+  const S0 = sched(), out = [];
   PLANNER.routes.forEach((r, ri) => {
     if (lines && !lines.has(r.line)) return;
+    const S = S0.line(r.line);
     const n = r.stops.length, dur = r.arr[n - 1];
     const iMin = Math.max(0, Math.ceil((now - dur - 900 - S.first) / S.every));
     const iMax = Math.floor((now - S.first) / S.every);

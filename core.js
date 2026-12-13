@@ -10,15 +10,15 @@ const SUNSET = 'linear-gradient(135deg,#f7a531,#f0663a 30%,#d63f8c 55%,#8a49d6 8
 const GRID_LOGO = 'logos/grid_a.png'; // other options from the PDF: grid_b (palm), grid_c (G), grid_d (#)
 const GROUPS = [
   { id: 'grid',  name: 'The Grid',          op: 'TLA', short: 'Grid',      logo: GRID_LOGO,             accent: SUNSET,    test: c => /^[A-P]\d?$/.test(c) },
-  { id: 'cr',    name: 'Crossrail',         op: 'TLA', short: 'Crossrail', mono: 'X',  monoBg: 'linear-gradient(135deg,#E8815F,#8B3A2A)', accent: 'linear-gradient(90deg,#E8815F,#8B3A2A)', test: c => /^TLA X/.test(c) },
+  { id: 'cr',    name: 'Crossrail',         op: 'TLA', short: 'Crossrail', logo: 'logos/cr.svg', accent: 'linear-gradient(90deg,#E8815F,#8B3A2A)', test: c => /^TLA X/.test(c) },
   { id: 'coast', name: 'Coastline',         op: 'TLA', short: 'Coastline', logo: 'logos/coastline.png', accent: 'linear-gradient(90deg,#00a2b1,#06355b)', test: c => /^(S|RE)\d/.test(c) },
-  { id: 'tram',  name: 'Trams & Shuttles',  op: 'TLA', short: 'Trams',     mono: 'T',  monoBg: SUNSET, accent: SUNSET, test: c => /^(T\d|LAX)/.test(c) },
+  { id: 'tram',  name: 'Trams & Shuttles',  op: 'TLA', short: 'Trams',     logo: 'logos/tram.svg', accent: SUNSET, test: c => /^(T\d|LAX)/.test(c) },
   { id: 'alta',  name: 'Alta InterCity',    op: 'TLA', short: 'Alta',      logo: 'logos/alta.png',      accent: 'linear-gradient(90deg,#c4552e,#032a49)', test: c => /^(IC|ICE)\d/.test(c) },
-  { id: 'tsd',   name: 'San Diego',         op: 'TSD', short: 'TSD',       mono: 'SD', monoBg: '#6b3fa0', accent: '#6b3fa0', test: c => /^(TSD|VM)/.test(c) },
-  { id: 'tps',   name: 'Palm Springs',      op: 'TPS', short: 'TPS',       mono: 'PS', monoBg: '#C97B2A', accent: '#C97B2A', test: c => /^DL/.test(c) },
-  { id: 'tsf',   name: 'San Francisco',     op: 'TSF', short: 'TSF',       mono: 'SF', monoBg: '#2f7a6d', accent: '#2f7a6d', test: c => /^(TSF|BART|MUNI|VTA|OAK|\dXX)/.test(c) },
-  { id: 'tsc',   name: 'Sacramento',        op: 'TSC', short: 'TSC',       mono: 'SC', monoBg: '#7a8b2e', accent: '#7a8b2e', test: c => /^TSC/.test(c) },
-  { id: 'mtn',   name: 'Utah & Nevada',     op: '',    short: 'UT/NV',     mono: 'UT', monoBg: '#8a4b3a', accent: '#8a4b3a', test: c => /^(SLC|PC|UTA|TLV)/.test(c) },
+  { id: 'tsd',   name: 'San Diego',         op: 'TSD', short: 'TSD',       logo: 'logos/tsd.svg', accent: '#6b3fa0', test: c => /^(TSD|VM)/.test(c) },
+  { id: 'tps',   name: 'Palm Springs',      op: 'TPS', short: 'TPS',       logo: 'logos/tps.svg', accent: '#C97B2A', test: c => /^DL/.test(c) },
+  { id: 'tsf',   name: 'San Francisco',     op: 'TSF', short: 'TSF',       logo: 'logos/tsf.svg', accent: '#2f7a6d', test: c => /^(TSF|BART|MUNI|VTA|OAK|\dXX)/.test(c) },
+  { id: 'tsc',   name: 'Sacramento',        op: 'TSC', short: 'TSC',       logo: 'logos/tsc.svg', accent: '#7a8b2e', test: c => /^TSC/.test(c) },
+  { id: 'mtn',   name: 'Utah & Nevada',     op: '',    short: 'UT/NV',     logo: 'logos/mtn.svg', accent: '#8a4b3a', test: c => /^(SLC|PC|UTA|TLV)/.test(c) },
   { id: 'other', name: 'Other',             op: '',    short: 'Other',     mono: '?',  monoBg: '#7a7166', accent: '#7a7166', test: () => true },
 ];
 GROUPS.forEach(g => g.full = g.op ? `${g.op} · ${g.name}` : g.name);
@@ -46,6 +46,9 @@ function byLineOrder(a, b) {
   return 0;
 }
 const ROUND = new Set(['grid', 'tram']);
+// per-line settings from settings.js (prices, frequency, first/last train), keyed by line code; edited in admin.html
+const LINE_SETTINGS = (window.SOLTRANS_SETTINGS || {}).lines || {};
+const lineSettings = L => LINE_SETTINGS[L.code] || {};
 
 // ---------- helpers ----------
 const $ = s => document.querySelector(s);
@@ -137,7 +140,7 @@ const saveSched = () => localStorage.setItem('soltrans.sched', JSON.stringify({ 
 const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 let state = { group: 'all', q: '', line: null, dir: 0, station: null, trips: 6, ...SCHED,
-  view: 'home', pFrom: null, pTo: null, pT: nowHM(), pSel: 0, board: null, zoneSt: null };
+  view: 'home', pFrom: null, pTo: null, pT: nowHM(), pSel: 0, board: null };
 
 // views: home (#) · plan · board · network (#network, #line=…, #st=…) · fares · updates · wallet
 // ---------- render: sidebar ----------
@@ -205,11 +208,20 @@ function baseMap() {
 // ---------- journey planner ----------
 const PLANNER = createPlanner({ lines: LINES, nStations: Object.keys(ST).length, distKm: hav, lat: k => ST[k][1] });
 const hm2s = t => { const [h, m] = t.split(':').map(Number); return (h * 60 + m) * 60; };
-function sched() {
-  const first = hm2s(state.first);
-  let last = hm2s(state.last);
+// Timetable of one line: its own first/last train and frequency from settings.js (admin page). Without them:
+// first/last from the planner's site-wide setting, frequency recommended for the line's mode.
+// sched().line(i) gives one line's; sched().first/last are the whole network's span.
+function lineSched(i) {
+  const o = lineSettings(LINES[i]);
+  const first = hm2s(o.first || state.first);
+  let last = hm2s(o.last || state.last);
   if (last < first) last += 86400; // e.g. last departure 00:30 = after midnight
-  return { first, last, every: Math.max(1, state.every) * 60, change: Math.max(0, state.change) * 60 };
+  return { first, last, every: Math.max(1, o.every || FARES.recommended(LINES[i]).every) * 60 };
+}
+function sched() {
+  const per = LINES.map((L, i) => lineSched(i));
+  return { first: Math.min(...per.map(s => s.first)), last: Math.max(...per.map(s => s.last)),
+    change: Math.max(0, state.change) * 60, line: i => per[i] };
 }
 // a "place" is every station with the same name within 1.5 km (e.g. a tram stop next to the rail station)
 function placeKeys(k) {

@@ -11,22 +11,25 @@ function modeOf(L) {
   if (/^(TSF |TSC |SLC )?RE\d/.test(c)) return 're';
   if (/^(TSD |TSF |TSC |SLC |TLV )?S\d/.test(c)) return 's';
   if (/^(LAX|OAK)/.test(c)) return 'air';
-  if (/^\dXX/.test(c)) return 'bus';
+  if (/^1XX/.test(c)) return 's';            // Caltrain Local
+  if (/^[45]XX/.test(c)) return 're';        // Caltrain Limited, Baby Bullet
   if (/^(MUNI|VTA|UTA|DL|T\d|SLC Emma|PC)/.test(c)) return 'tram';
   return 'metro';
 }
+// One badge per mode, all the same size: letters for rail services, a pictogram only where letters don't work.
 const MODES = {
-  metro: { name: 'Metro', svg: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9" cy="13.5" r=".9" fill="currentColor"/><circle cx="15" cy="13.5" r=".9" fill="currentColor"/>' },
-  tram: { name: 'Tram', svg: '<path d="M9 2h6M12 2v3"/><rect x="5" y="5" width="14" height="12" rx="2.5"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/>' },
-  bus: { name: 'Bus', svg: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M7 21v-3M17 21v-3"/><circle cx="8" cy="14.5" r=".9" fill="currentColor"/><circle cx="16" cy="14.5" r=".9" fill="currentColor"/>' },
-  air: { name: 'Airport shuttle', svg: '<path d="M10.5 3.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V9l7 4v2l-7-2v5l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-5l-7 2v-2l7-4z"/>' },
+  metro: { name: 'Metro', text: 'M' },
+  tram: { name: 'Tram / light rail', svg: '<path d="M9 2.5h6M12 2.5V6"/><rect x="5" y="6" width="14" height="12" rx="2.5"/><path d="M5 11.5h14M9 21.5l1-3.5M15 21.5l-1-3.5"/>' },
+  air: { name: 'Airport shuttle', svg: '<path fill="currentColor" stroke="none" d="M10.5 3.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V9l7 4v2l-7-2v5l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-5l-7 2v-2l7-4z"/>' },
   s: { name: 'S-Bahn', text: 'S' }, re: { name: 'RegioExpress', text: 'RE' }, x: { name: 'Crossrail', text: 'X' },
-  ic: { name: 'InterCity', text: 'IC' }, ice: { name: 'ICE', text: 'ICE' },
+  ic: { name: 'InterCity', text: 'IC' }, ice: { name: 'ICE', text: 'ICE', fill: true },
 };
-function modeIcon(L, size = 18) {
+function modeIcon(L) {
   const m = MODES[modeOf(L)];
-  if (m.text) return `<span class="mode txt" title="${m.name}">${m.text}</span>`;
-  return `<span class="mode" title="${m.name}"><svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${m.svg}</svg></span>`;
+  const cls = `mode${m.fill ? ' fill' : ''}${m.text && m.text.length > 2 ? ' long' : ''}`;
+  const inner = m.text ? `<b>${m.text}</b>`
+    : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${m.svg}</svg>`;
+  return `<span class="${cls}" title="${m.name}">${inner}</span>`;
 }
 const lineTag = (L, size = 'sm') => `<span class="linetag">${modeIcon(L)}${badgeHTML(L, size)}</span>`;
 
@@ -184,7 +187,7 @@ function renderHome() {
       <div class="card ceo"><div class="hc-k">From our CEO</div>
         <p>“We're not building something new — we're finishing something that was interrupted.”</p>
         <div class="sig">— Diego Vasquez · <a href="#about">About SolTrans</a></div></div>
-      <a class="card home-card accent" href="#fares"><div class="hc-k">FreePass</div><h3>Every train, every day: ${dollars(FARES.PASSES.freepass.price.month)}/month</h3><p>Or half price on everything with HalfPass, ${dollars(FARES.PASSES.halfpass.price.month)}/month.</p></a>
+      <a class="card home-card accent" href="#fares"><div class="hc-k">FreePass</div><h3>Every train up to InterCity, every day: ${dollars(FARES.PASSES.freepass.price.month)}/month</h3><p>Or half price on everything with HalfPass, ${dollars(FARES.PASSES.halfpass.price.month)}/month.</p></a>
       <div class="home-stack">${radioHTML('TLA')}
         <a class="card home-link" href="wave.html"><b>Get the Wave app</b><small>Check in, ride, check out: best fare, automatically</small></a></div>
     </div>`);
@@ -194,11 +197,11 @@ function renderHome() {
 
 // ---------- departure board ----------
 let BOARD_TIMER = null;
-function boardRows(keys, now, S, limit = 20) {
+function boardRows(keys, now, S0, limit = 20) {
   const K = new Set(keys.map(Number)), out = [];
   const status = serviceStatus().issues;
   PLANNER.routes.forEach((r, ri) => {
-    const L = LINES[r.line], d = L.dirs[r.dir];
+    const L = LINES[r.line], d = L.dirs[r.dir], S = S0.line(r.line);
     r.stops.forEach((s, j) => {
       if (!K.has(s) || j === r.stops.length - 1) return;
       let i = Math.max(0, Math.ceil((now - 60 - S.first - r.dep[j]) / S.every));
@@ -240,9 +243,9 @@ function renderBoard() {
       <div class="board-head"><div><div class="board-k">Departures</div><h2>${esc(stName(k))}</h2></div>
         <div class="board-clock" id="boardClock">${clock(nowSecs())}</div></div>
       <div id="boardBody">${boardTable(k)}</div>
-      <div class="board-foot">Timetable: every line from ${state.first} to ${state.last}, every ${state.every} min · platforms from the game</div></div>
+      <div class="board-foot">Timetables per line, set in the admin page · platforms from the game</div></div>
       <div class="plan-btns" style="margin-top:14px"><button data-pfrom="${k}">Journey from here</button><button data-pto="${k}">Journey to here</button><a class="btn-link" href="#station=${k}">Station info</a></div>
-      <div style="margin-top:14px">${radioHTML(FARES.zonesAt(k)[0] ? FARES.zonesAt(k)[0].op : 'ALTA')}</div>`
+      <div style="margin-top:14px">${radioHTML(FARES.opAt(k))}</div>`
     : popularStations()}`);
   clearInterval(BOARD_TIMER);
   if (k !== null) BOARD_TIMER = setInterval(() => {
@@ -262,46 +265,42 @@ function popularStations() {
 // ---------- fares & passes ----------
 function renderFares() {
   const F = FARES, P = F.PASSES;
-  const ops = Object.entries(F.OPS).filter(([id]) => F.zones()[id]);
+  const ops = F.opsWithLines();
   const opSelect = `<select id="passOp">${ops.map(([id, o]) => `<option value="${id}">${id} · ${esc(o.name.replace('Transit ', ''))}</option>`).join('')}</select>`;
-  const zk = state.zoneSt;
+  const byGroup = GROUPS.map(g => ({ g, ls: LINES.filter(L => L.group === g).sort(byLineOrder) })).filter(x => x.ls.length);
   setMain(`<div class="page-head"><h1>Fares &amp; passes</h1><p>One ticket across every operator. Fair caps, simple passes, no surge pricing.</p></div>
     <div class="passes">
       <div class="card pass-card free"><div class="pc-name">${P.freepass.name}</div><div class="pc-price">${dollars(P.freepass.price.month)}<small>/month</small></div>
-        <p>${P.freepass.blurb}</p><ul><li>All operators, all zones</li><li>Alta InterCity &amp; ICE included</li><li>Annual: ${dollars(P.freepass.price.year)} (two months free)</li></ul>
+        <p>${P.freepass.blurb}</p><ul><li>All operators, every line</li><li>Alta InterCity included, ICE half price</li><li>Annual: ${dollars(P.freepass.price.year)} (two months free)</li></ul>
         <button class="primary" data-buy-pass="freepass">Get FreePass</button></div>
       <div class="card pass-card"><div class="pc-name">${P.local.name}</div><div class="pc-price">${dollars(P.local.price.month)}<small>/month</small></div>
-        <p>${P.local.blurb}</p><ul><li>One city operator, every zone</li><li>Metro, tram, S-Bahn, RE</li><li>Annual: ${dollars(P.local.price.year)}</li></ul>
+        <p>${P.local.blurb}</p><ul><li>One city operator, every line</li><li>Metro, tram, Crossrail, S-Bahn, RE</li><li>Annual: ${dollars(P.local.price.year)}</li></ul>
         <label class="pc-op">City ${opSelect}</label>
         <button class="primary" data-buy-pass="local">Get FreePass Local</button></div>
       <div class="card pass-card"><div class="pc-name">${P.halfpass.name}</div><div class="pc-price">${dollars(P.halfpass.price.month)}<small>/month</small></div>
-        <p>${P.halfpass.blurb}</p><ul><li>50% off singles and returns</li><li>Works on Alta too</li><li>Annual: ${dollars(P.halfpass.price.year)}</li></ul>
+        <p>${P.halfpass.blurb}</p><ul><li>50% off singles and returns</li><li>Works on InterCity and ICE too</li><li>Annual: ${dollars(P.halfpass.price.year)}</li></ul>
         <button class="primary" data-buy-pass="halfpass">Get HalfPass</button></div>
     </div>
     <div class="fare-cols">
       <div class="card"><h3>How single fares work</h3><div class="prose">
-        <p><b>In your city:</b> every operator has rings of zones around its main hub: Zone 1 is the first ${F.ZONE1_KM} km
-          (plus every metro and tram stop), then a new zone every ${F.RING_KM} km. A trip within one zone is <b>${money(F.LOCAL_BASE)}</b>,
-          plus <b>${money(F.PER_ZONE)}</b> for each extra zone you pass through.
-          Change as often as you like; it's one fare.</p>
-        <p><b>Between cities (Alta):</b> ${money(F.ALTA_BASE)} plus ${money(F.ALTA_PER_KM)} per km. ICE trains are ${Math.round((F.ICE_FACTOR - 1) * 100)}% more,
-          and you can reserve a seat for ${money(F.RESERVATION)}.</p>
-        <p><b>Kids:</b> 6–15 ride half price, under 6 ride free. <b>1st class:</b> available outside Zone 1 and on Alta.</p>
-        <p><b>Lowest fare guarantee:</b> take the fast train inside your zone? Same price. We'd rather you got there quicker.</p></div></div>
-      <div class="card"><h3>Fare caps <small>per person, per city</small></h3>
-        <table class="caps"><thead><tr><th></th><th>Zone 1 only</th><th>Any zones</th></tr></thead><tbody>
-          ${['day', 'week', 'month'].map(p => `<tr><th>${p === 'day' ? 'Per day' : p === 'week' ? 'Per week (Mon–Sun)' : 'Per month'}</th><td>${money(F.CAPS[p][0])}</td><td>${money(F.CAPS[p][1])}</td></tr>`).join('')}
+        <p><b>Every line has two prices:</b> a base fare for getting on, and a small amount per km you ride.
+          Metro and trams are mostly the base fare; S-Bahn, RE, InterCity and ICE add more per km. Change trains and the next line starts its own fare.
+          The price of every line is in the list below.</p>
+        <p><b>Kids:</b> 6–15 ride half price, under 6 ride free. <b>1st class:</b> ${Math.round((F.FIRST - 1) * 100)}% more, on S-Bahn, RE, Crossrail, InterCity and ICE.
+          <b>ICE:</b> reserve a seat for ${money(F.RESERVATION)}.</p></div></div>
+      <div class="card"><h3>Fare caps <small>city lines · per person, per city operator</small></h3>
+        <table class="caps"><tbody>
+          ${['day', 'week', 'month'].map(p => `<tr><th>${p === 'day' ? 'Per day' : p === 'week' ? 'Per week (Mon–Sun)' : 'Per month'}</th><td>${money(F.CAPS[p])}</td></tr>`).join('')}
         </tbody></table>
-        <div class="note">Buy single tickets for yourself and we keep count. Once you hit a cap, the rest of that day, week or month is free. Alta isn't capped, but HalfPass and FreePass cover it.</div></div>
+        <div class="note">Metro, tram and airport shuttle rides count. Buy single tickets for yourself and we keep count: once you hit a cap, the rest of that day, week or month on city lines is free.
+          Crossrail, S-Bahn, RE and Alta aren't capped; FreePass Local and HalfPass are made for those trips. A <b>City day ticket</b> costs the day cap up front.</div></div>
     </div>
-    <div class="card" style="margin-top:24px"><h3>Which zone is my station in?</h3>
-      <div class="pform one">${stationPicker('zSt', 'Station', zk, 'Type a station')}</div>
-      <div class="zone-out">${zk !== null ? zoneInfo(zk) : '<span class="muted">Pick a station to see its zone with each operator.</span>'}</div></div>`);
-}
-function zoneInfo(k) {
-  const z = FARES.zonesAt(k);
-  if (!z.length) return `<span class="muted">${esc(stName(k))} is only served by Alta, so it's priced by distance.</span>`;
-  return z.map(x => `<div class="zone-chip"><span class="zn">Zone ${x.zone}</span>${opPill(x.op)} ${esc(x.name)}</div>`).join('');
+    <div class="card" style="margin-top:24px"><h3>Price of every line <small>base fare + per km</small></h3>
+      ${byGroup.map(({ g, ls }) => `<details class="fare-group"><summary>${groupMark(g, 20)} <b>${esc(g.full)}</b> <small>${ls.length} lines</small></summary>
+        <table class="fare-list"><thead><tr><th>Line</th><th>Base</th><th>Per km</th><th>End to end</th></tr></thead><tbody>
+        ${ls.map(L => { const f = F.lineFare(L), km = F.lineKm(L);
+          return `<tr><td>${lineTag(L)} ${esc(L.title)}</td><td>${money(f.base)}</td><td>${money(f.km)}</td><td>${money(F.rideFare(L, km))} <small>${Math.round(km)} km</small></td></tr>`; }).join('')}
+        </tbody></table></details>`).join('')}</div>`);
 }
 
 // ---------- service updates ----------
@@ -411,7 +410,7 @@ function renderStation() {
   remember('stations', k);
   const lineIdx = [...new Set(keys.flatMap(x => [...(AT[x] || [])]))];
   const lines = lineIdx.map(i => LINES[i]).sort(netOrder);
-  const zones = [...new Map(keys.flatMap(x => FARES.zonesAt(x)).map(z => [z.op, z])).values()];
+  const ops = [...new Set(lines.map(L => FARES.opOf(L)))];
   const platforms = keys.reduce((n, x) => n + (ST[x][3] || 0), 0);
   // which lines stop at which platform, in which direction
   const plats = new Map();
@@ -428,7 +427,7 @@ function renderStation() {
   setMain(`<div class="page-head station-head">
       <div class="eyebrow">Station</div>
       <h1>${esc(stName(k))}</h1>
-      <div class="st-meta">${zones.map(z => `${opPill(z.op)} <span>Zone ${z.zone}</span>`).join('<span class="sep">·</span>')}
+      <div class="st-meta">${ops.map(opPill).join(' ')}
         <span class="sep">·</span><span>${lines.length} line${lines.length === 1 ? '' : 's'}</span><span class="sep">·</span><span>${platforms} platform${platforms === 1 ? '' : 's'}</span></div>
       <div class="plan-btns"><button data-pfrom="${k}">Journey from here</button><button data-pto="${k}">Journey to here</button><a class="btn-link" href="#board=&st=${k}">Full departure board</a></div>
     </div>

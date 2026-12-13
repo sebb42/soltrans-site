@@ -45,7 +45,8 @@
     }
 
     // earliest trip of route r that leaves stop position j at or after time t; returns its start time
-    function nextTrip(r, j, t, S) {
+    function nextTrip(r, j, t, S0) {
+      const S = S0.line ? S0.line(r.line) : S0;
       const i = Math.max(0, Math.ceil((t - S.first - r.dep[j]) / S.every));
       const t0 = S.first + i * S.every;
       return t0 <= S.last ? t0 : null;
@@ -156,9 +157,9 @@
       // every moment someone could leave the origin to catch a departure in the window
       const cand = new Set();
       for (const [s, { off }] of access) for (const [ri, j] of routesAt[s]) {
-        const r = routes[ri];
-        for (let t0 = nextTrip(r, j, T + off, S); t0 !== null && t0 + r.dep[j] - off <= T + windowS; t0 += S.every) {
-          if (t0 > S.last) break;
+        const r = routes[ri], RS = S.line ? S.line(r.line) : S;
+        for (let t0 = nextTrip(r, j, T + off, S); t0 !== null && t0 + r.dep[j] - off <= T + windowS; t0 += RS.every) {
+          if (t0 > RS.last) break;
           cand.add(t0 + r.dep[j] - off);
         }
       }

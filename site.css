@@ -428,9 +428,14 @@
 
   /* mode pictograms & platforms */
   .linetag { display: inline-flex; align-items: center; gap: 4px; }
-  .mode { display: inline-flex; align-items: center; justify-content: center; color: var(--navy); flex: none; vertical-align: middle; }
-  .mode.txt { font-size: 9.5px; font-weight: 800; letter-spacing: .02em; border: 1.6px solid currentColor; border-radius: 4px; padding: 0 3px; line-height: 13px; min-width: 18px; height: 16px; }
-  .hero .op .mode { vertical-align: -3px; }
+  /* every mode badge is the same box; --mode-ink is the background it sits on (text colour inside the filled ICE badge) */
+  .mode { --mode-ink: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle; box-sizing: border-box;
+    width: 24px; height: 17px; border: 1.6px solid currentColor; border-radius: 4px; color: var(--navy); }
+  .mode b { font-size: 10px; font-weight: 800; line-height: 1; letter-spacing: .02em; }
+  .mode.long b { font-size: 8.5px; letter-spacing: 0; }
+  .mode.fill { background: currentColor; }
+  .mode.fill b { color: var(--mode-ink); }
+  .hero .op .mode { vertical-align: -4px; }
   .plat { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; padding: 0 6px; border-radius: 6px;
     background: var(--navy); color: #fff; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
   .plat.sm { height: 19px; min-width: 20px; font-size: 11px; border-radius: 5px; margin-left: 8px; vertical-align: 2px; padding: 0 5px; }
@@ -502,7 +507,7 @@
   .board-t .in { font-weight: 800; font-size: 17px; white-space: nowrap; }
   .board-t .in small { font-size: 11px; font-weight: 600; color: var(--on-dark-muted); margin-left: 2px; }
   .board-t .now { color: #ffd166; animation: blink 1.4s infinite; }
-  .board .mode { color: #fff; }
+  .board .mode { color: #fff; --mode-ink: var(--deep); }
   .board-empty { padding: 40px 24px; text-align: center; color: var(--on-dark); }
   .board-foot { padding: 12px 24px; font-size: 12px; color: var(--on-dark-muted); border-top: 1px solid rgba(255,255,255,.08); }
   .pop { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; padding: 14px 18px 18px; }
@@ -531,9 +536,17 @@
   .caps th, .caps td { padding: 11px 20px; border-bottom: 1px solid var(--hair); text-align: left; font-size: 14px; }
   .caps thead th { font-size: 12px; color: var(--muted); }
   .caps td { font-weight: 700; }
-  .zone-out { padding: 0 20px 18px; display: flex; flex-wrap: wrap; gap: 8px; }
-  .zone-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px 6px 6px; font-weight: 600; font-size: 14px; }
-  .zone-chip .zn { background: var(--navy); color: #fff; border-radius: 7px; padding: 3px 8px; font-size: 12.5px; font-weight: 800; }
+  .fare-group { border-top: 1px solid var(--hair); }
+  .fare-group summary { display: flex; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer; list-style: none; }
+  .fare-group summary::-webkit-details-marker { display: none; }
+  .fare-group summary small { color: var(--muted); margin-left: auto; }
+  .fare-group[open] summary small::after { content: " ▴"; }
+  .fare-group:not([open]) summary small::after { content: " ▾"; }
+  .fare-list { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; margin-bottom: 8px; }
+  .fare-list th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 700; padding: 6px 20px; }
+  .fare-list td { padding: 7px 20px; border-top: 1px solid var(--hair); }
+  .fare-list td:not(:first-child), .fare-list th:not(:first-child) { text-align: right; white-space: nowrap; }
+  .fare-list td small { color: var(--muted); margin-left: 4px; }
 
   /* service updates */
   .upd { padding: 14px 20px; border-bottom: 1px solid var(--hair); border-left: 4px solid transparent; }

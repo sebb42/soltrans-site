@@ -244,9 +244,9 @@ function daySummaryHTML() {
   const paid = rides.reduce((s, t) => s + t.price, 0), spent = {};
   TICKETS.filter(t => t.kind !== 'pass' && t.date === today && t.capped && t.local)
     .forEach(t => Object.entries(t.local).forEach(([op, v]) => spent[op] = (spent[op] || 0) + v));
-  const cap = FARES.CAPS.day[1];
+  const cap = FARES.CAPS.day;
   return `<div class="w-h">Today</div><div class="w-card w-pad"><b>${rides.length} ride${rides.length > 1 ? 's' : ''} · ${money(paid)} paid</b>
-    ${Object.entries(spent).map(([op, v]) => `<div style="margin-top:10px;font-size:13.5px">${opPill(op)} ${money(v)} of the ${money(cap)} day cap${v >= cap ? ' · <b>free for the rest of today</b>' : ''}
+    ${Object.entries(spent).map(([op, v]) => `<div style="margin-top:10px;font-size:13.5px">${opPill(op)} ${money(v)} of the ${money(cap)} city day cap${v >= cap ? ' · <b>city lines free for the rest of today</b>' : ''}
       <div class="cap-bar"><i style="width:${Math.min(100, v / cap * 100)}%"></i></div></div>`).join('')}</div>`;
 }
 
@@ -261,7 +261,7 @@ function updateRideDot() { const d = $('#rideDot'); if (d) d.classList.toggle('o
 const rideNow = () => RIDE && RIDE.demo ? RIDE.simBase + (Date.now() - RIDE.realBase) / 1000 * RIDE.speed : nowSecs();
 
 function legTimes(l) {
-  const S = sched(), r = PLANNER.routes[l.ri], L = LINES[r.line];
+  const r = PLANNER.routes[l.ri], L = LINES[r.line], S = sched().line(r.line);
   const t0 = S.first + l.i * S.every + tripDelay(r.line, l.i);
   return { r, L, d: L.dirs[r.dir], t0, arr: j => t0 + r.arr[j], dep: j => t0 + r.dep[j] };
 }
@@ -282,7 +282,8 @@ function trainPos(l, now) {
 }
 function planFromJourney(j) {
   const S = sched();
-  return j.legs.filter(x => !x.walk).map(x => ({ ri: x.ri, i: Math.round((x.t0 - S.first) / S.every), j0: x.i, j1: x.j }));
+  return j.legs.filter(x => !x.walk).map(x => { const s = S.line(PLANNER.routes[x.ri].line);
+    return { ri: x.ri, i: Math.round((x.t0 - s.first) / s.every), j0: x.i, j1: x.j }; });
 }
 function prepareRide(j, demo) {
   const plan = planFromJourney(j);
@@ -416,7 +417,7 @@ function renderRideReady() {
   const from = W.rideFrom || defaultRideStation();
   W.rideFrom = from;
   screen(`<div class="w-card ride-hero"><div class="k">Wave Ride</div><h2>Check in, ride, check out.</h2>
-      <p>Swipe in at the station and out when you arrive. Wave works out the best fare for the trip you took: zones, your passes and today's cap.</p></div>
+      <p>Swipe in at the station and out when you arrive. Wave works out the best fare for the trip you took: each line's fare, your passes and today's cap.</p></div>
     <div class="w-card w-search" style="padding:0"><button class="w-field" data-pickst="ride"><span class="ic" style="width:auto;background:none">${ICON.pin}</span>
       <div><div class="lbl">You're at <span style="text-transform:none;letter-spacing:0;font-weight:500">(simulated location)</span></div><div class="val">${esc(stName(from))}</div></div></button>
       ${W.ridePlan ? `<div class="w-pad" style="border-top:1px solid var(--hair);font-size:13.5px"><div class="lbl" style="font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">${W.rideDemo ? 'Demo journey' : 'Following your journey'}</div>
@@ -498,7 +499,7 @@ function renderReceipt() {
       <div class="amt">${q.total === 0 ? 'Included' : money(q.total)}</div>
       <div class="muted">${RIDE.demo ? 'Demo ride · not charged' : 'Charged to your Wave account'}</div>
       <div class="tk-fare fare-lines">${q.parts.map(p => `<div class="tk-fare-row"><span>${opPill(p.op)} <b>${esc(p.label)}</b> · ${esc(p.detail)}${p.notes.map(x => `<em>${esc(x)}</em>`).join('')}</span><span>${p.amount === 0 ? 'Included' : money(p.amount)}</span></div>`).join('')}</div>
-      <p class="muted" style="font-size:12.5px;margin:12px 0 0">Best fare: we checked every zone you passed, your passes and today's caps.</p></div>
+      <p class="muted" style="font-size:12.5px;margin:12px 0 0">Best fare: we priced each line you rode and checked your passes and today's caps.</p></div>
     ${RIDE.demo ? '' : daySummaryHTML()}
     <button class="w-btn" data-ride-done>Done</button>`);
 }

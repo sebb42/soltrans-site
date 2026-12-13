@@ -100,7 +100,7 @@ function confetti() {
 // one list for everything bought: journey tickets ({ kind: 'ticket' }) and passes ({ kind: 'pass' })
 const TICKETS = JSON.parse(localStorage.getItem('soltrans.tickets') || '[]');
 const saveTickets = () => localStorage.setItem('soltrans.tickets', JSON.stringify(TICKETS));
-const TYPES = { single: 'Single', return: 'Return', day: 'Day pass' };
+const TYPES = { single: 'Single', return: 'Return', day: 'City day ticket' };
 const PAY = [
   { id: 'wave', name: 'Wave', sub: 'Pay in the app', icon: '<circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>' },
   { id: 'card', name: 'SolTrans card', sub: 'Tap on, tap off', icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>' },
@@ -175,8 +175,8 @@ function ticketHTML(t, { stamp = false } = {}) {
 function passHTML(p, { stamp = false } = {}) {
   const P = FARES.PASSES[p.product], today = todayISO();
   const state_ = p.end < today ? 'expired' : p.start > today ? 'future' : 'active';
-  const scope = p.product === 'local' ? FARES.OPS[p.op].name + ' · all zones'
-    : p.product === 'freepass' ? 'Entire SolTrans network · incl. Alta' : '50% off singles & returns · incl. Alta';
+  const scope = p.product === 'local' ? FARES.OPS[p.op].name + ' · whole network'
+    : p.product === 'freepass' ? 'Entire SolTrans network · incl. InterCity · ICE −50%' : '50% off singles & returns · incl. Alta';
   return `<article class="tk-pass ${p.product} ${state_}">
     <div class="tk-pass-top"><span class="brand-name tk-brand"><span>Sol</span>Trans</span>
       <span class="tk-kind">${p.period === 'year' ? 'Annual' : 'Monthly'}</span></div>
@@ -255,13 +255,13 @@ function renderChoose() {
   const stepper = (key, label, sub, min) => `<div class="tk-step"><div><b>${label}</b><small>${sub}</small></div>
     <div class="tk-stepper"><button data-step="${key}" data-d="-1" ${o[key] <= min ? 'disabled' : ''} aria-label="Fewer">−</button>
     <span>${o[key]}</span><button data-step="${key}" data-d="1" ${o[key] >= 9 ? 'disabled' : ''} aria-label="More">+</button></div></div>`;
-  const types = [['single', 'Single'], ['return', 'Return']].concat(q.hasAlta ? [] : [['day', 'Day pass']]);
+  const types = [['single', 'Single'], ['return', 'Return']].concat(q.dayOK ? [['day', 'City day ticket']] : []);
   const passes = FARES.passesOn(o.date);
   $('#tkBody').innerHTML = `
     ${passes.length ? `<div class="tk-haspass">${passes.map(p => `Your <b>${FARES.PASSES[p.product].name}${p.product === 'local' ? ' ' + p.op : ''}</b>`).join(' and ')} counts for one adult on this date.</div>` : ''}
     <div class="tk-row"><div class="tk-lbl">Ticket</div>${seg('type', types)}</div>
-    <div class="tk-row"><div class="tk-lbl">Class</div>${q.onlyZone1
-      ? '<div class="tk-quip">Zone 1 has no classes. Everyone rides first class on the Grid.</div>'
+    <div class="tk-row"><div class="tk-lbl">Class</div>${q.noFirst
+      ? '<div class="tk-quip">Metro and trams have no classes. Everyone rides first class on the Grid.</div>'
       : seg('cls', [[2, '2nd class'], [1, '1st class']])}</div>
     <div class="tk-row tk-two">
       ${stepper('adults', 'Adults', '16+', o.kids ? 0 : 1)}
@@ -274,14 +274,14 @@ function renderChoose() {
     <div class="tk-fare">${q.parts.map(p => `<div class="tk-fare-row"><span>${opPill(p.op)} <b>${esc(p.label)}</b> · ${esc(p.detail)}${p.notes.map(n => `<em>${esc(n)}</em>`).join('')}</span><span>${p.amount === 0 ? 'Included' : money(p.amount)}</span></div>`).join('')}
       ${q.reservation ? `<div class="tk-fare-row"><span><b>Seat reservations</b></span><span>${money(q.reservation)}</span></div>` : ''}</div>
     <div class="tk-total"><div><div class="tk-lbl">Total</div><div class="tk-price" id="tkPrice">${money(q.total)}</div></div>
-      <div class="tk-summary">${TYPES[q.type]}${q.onlyZone1 ? '' : ` · ${o.cls === 1 ? '1st' : '2nd'} class`}<br>${fmtDate(o.date)}</div></div>
+      <div class="tk-summary">${TYPES[q.type]}${q.noFirst ? '' : ` · ${o.cls === 1 ? '1st' : '2nd'} class`}<br>${fmtDate(o.date)}</div></div>
     ${holdHTML(q.total)}
     <div class="tk-demo">Pretend shop: no money changes hands. Press and hold (or hold Space) until it fills.</div>`;
 }
 
 function renderChoosePass() {
   const o = BUY.o, P = FARES.PASSES[BUY.product], total = P.price[o.period];
-  const ops = Object.entries(FARES.OPS).filter(([id]) => FARES.zones()[id]);
+  const ops = FARES.opsWithLines();
   const perMonth = o.period === 'year' ? total / 12 : total;
   $('#tkBody').innerHTML = `
     <div class="tk-row"><div class="tk-lbl">Duration</div>${seg('period', [['month', `Monthly · ${money(P.price.month)}`], ['year', `Annual · ${money(P.price.year)}`]])}</div>
@@ -352,7 +352,7 @@ function pay() {
       period: o.period, start: o.start, end: passEnd(o.start, o.period), name: o.name.trim(), price: price(), pay: o.pay };
   } else {
     const q = FARES.quote(BUY.j, o);
-    item = { id: newId(), kind: 'ticket', created: Date.now(), ...BUY.snap, type: q.type, cls: q.onlyZone1 ? 2 : o.cls,
+    item = { id: newId(), kind: 'ticket', created: Date.now(), ...BUY.snap, type: q.type, cls: q.noFirst ? 2 : o.cls,
       adults: o.adults, kids: o.kids, date: o.date, pay: o.pay, price: q.total, reservation: q.reservation > 0,
       parts: q.parts.map(p => ({ label: p.label, detail: p.detail, amount: p.amount })), local: q.local, capped: q.capped };
   }

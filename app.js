@@ -170,21 +170,23 @@ function drawMap(line, dir) {
 }
 
 function timetableHTML(L, dir) {
-  const [hh, mm] = state.first.split(':').map(Number);
-  const start = (hh * 60 + mm) * 60, every = Math.max(1, state.every) * 60, trips = Math.min(Math.max(1, state.trips), 24);
+  const S = lineSched(L.i), trips = Math.min(Math.max(1, state.trips), 24);
+  // first trip leaving the first stop at or after the "From" time, then the next ones
+  let from = hm2s(state.ttFrom || state.first) - dir[0].dep;
+  if (from < S.first && from + 86400 <= S.last) from += 86400; // after midnight, still in service
+  const i0 = Math.max(0, Math.ceil((from - S.first) / S.every));
+  const starts = Array.from({ length: trips }, (_, n) => S.first + (i0 + n) * S.every).filter(t0 => t0 <= S.last);
   const rows = dir.map((s, j) => {
     const t = j === 0 ? s.dep : s.arr;
-    return `<tr><th title="${esc(stName(s.k))}">${esc(stName(s.k))}</th>${
-      Array.from({ length: trips }, (_, i) => `<td>${clock(start + i * every + t)}</td>`).join('')}</tr>`;
+    return `<tr><th title="${esc(stName(s.k))}">${esc(stName(s.k))}</th>${starts.map(t0 => `<td>${clock(t0 + t)}</td>`).join('')}</tr>`;
   }).join('');
   return `<h3>Timetable <small>fictional · built from in-game run times</small></h3>
     <div class="tt-controls">
-      <label>First departure<input type="time" id="ttFirst" value="${state.first}"></label>
-      <label>Every (min)<input type="number" id="ttEvery" min="1" max="240" value="${state.every}"></label>
+      <label>From<input type="time" id="ttFirst" value="${state.ttFrom || state.first}"></label>
       <label>Trips<input type="number" id="ttTrips" min="1" max="24" value="${state.trips}"></label>
     </div>
-    <div class="tt-wrap"><table class="tt">${rows}</table></div>
-    <div class="note">Run and dwell times come from the line in your save; departure pattern is yours to set.</div>`;
+    ${starts.length ? `<div class="tt-wrap"><table class="tt">${rows}</table></div>` : '<div class="phint">No more trips that day.</div>'}
+    <div class="note">Every ${S.every / 60} min from ${clock(S.first)} to ${clock(S.last)}. Run and dwell times come from the line in your save; frequency and hours are set per line in the admin page.</div>`;
 }
 
 
@@ -218,9 +220,8 @@ function renderPlanner() {
       <div class="tt-controls assume">
         <label>First departure<input type="time" id="sFirst" value="${state.first}"></label>
         <label>Last departure<input type="time" id="sLast" value="${state.last}"></label>
-        <label>Every (min)<input type="number" id="sEvery" min="1" max="240" value="${state.every}"></label>
         <label>Change time (min)<input type="number" id="sChange" min="0" max="30" value="${state.change}"></label>
-        <div class="note">Fictional timetable: every line leaves its terminus at these times. Run and dwell times come from your save.</div>
+        <div class="note">Fictional timetable: lines without their own hours in the admin page run from the first to the last departure here. Frequencies are set per line. Run and dwell times come from your save.</div>
       </div>
     </div>
     <div id="planOut"></div>`);
@@ -353,14 +354,13 @@ function openSug(input) {
     : '<div class="none">No station matches</div>';
   box.classList.toggle('open', !!input.value.trim());
 }
-const PICKERS = ['pFrom', 'pTo', 'bSt', 'zSt'];
+const PICKERS = ['pFrom', 'pTo', 'bSt'];
 function pick(input, n) {
   const box = $('#' + input.id + 'Sug'), h = box._hits && box._hits[n];
   box.classList.remove('open');
   if (!h) return;
   input.value = h.name;
   if (input.id === 'bSt') { go({ board: '', st: h.k }); return; }
-  if (input.id === 'zSt') { state.zoneSt = h.k; $('.zone-out').innerHTML = zoneInfo(h.k); return; }
   if (input.id === 'pFrom') state.pFrom = h.k; else state.pTo = h.k;
   state.pSel = 0;
   if (state.view === 'plan') { planHash(); renderResults(); }
@@ -416,17 +416,15 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { state.q = e.target.value; renderList(); }
-  if (e.target.id === 'ttFirst' && e.target.value) { state.first = e.target.value; saveSched(); refreshTT(); }
-  if (e.target.id === 'ttEvery') { state.every = +e.target.value || 15; saveSched(); refreshTT(); }
+  if (e.target.id === 'ttFirst' && e.target.value) { state.ttFrom = e.target.value; refreshTT(); }
   if (e.target.id === 'ttTrips') { state.trips = +e.target.value || 6; refreshTT(); }
   // journey planner
   const id = e.target.id, v = e.target.value;
   if (PICKERS.includes(id)) { openSug(e.target); return; }
   if (id === 'pTime' && v) { state.pT = v; state.pSel = 0; if (state.view === 'plan') { planHash(); renderResults(); } }
-  if (['sFirst', 'sLast', 'sEvery', 'sChange'].includes(id)) {
+  if (['sFirst', 'sLast', 'sChange'].includes(id)) {
     if (id === 'sFirst' && v) state.first = v;
     if (id === 'sLast' && v) state.last = v;
-    if (id === 'sEvery') state.every = Math.max(1, +v || SCHED_DEFAULTS.every);
     if (id === 'sChange') state.change = Math.max(0, v === '' ? SCHED_DEFAULTS.change : +v);
     saveSched(); renderResults();
   }
