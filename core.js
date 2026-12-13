@@ -7,7 +7,7 @@ const ST = DATA.stations; // key -> [name|null, lat, lon]
 // ---------- operators ----------
 // logo: image in logos/ (round mark) · mono: fallback monogram · accent: brand colour(s) from the SolTrans docs
 const SUNSET = 'linear-gradient(135deg,#f7a531,#f0663a 30%,#d63f8c 55%,#8a49d6 80%,#2f62d8)';
-const GRID_LOGO = 'logos/grid_a.png'; // other options from the PDF: grid_b (palm), grid_c (G), grid_d (#)
+const GRID_LOGO = 'logos/grid.svg'; // sunset over the street grid; older options from the PDF: grid_a … grid_d.png
 const GROUPS = [
   { id: 'grid',  name: 'The Grid',          op: 'TLA', short: 'Grid',      logo: GRID_LOGO,             accent: SUNSET,    test: c => /^[A-P]\d?$/.test(c) },
   { id: 'cr',    name: 'Crossrail',         op: 'TLA', short: 'Crossrail', logo: 'logos/cr.svg', accent: 'linear-gradient(90deg,#E8815F,#8B3A2A)', test: c => /^TLA X/.test(c) },

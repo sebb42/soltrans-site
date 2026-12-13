@@ -4,6 +4,8 @@
 
 // ---------- modes & pictograms ----------
 function modeOf(L) {
+  const set = typeof LINE_SETTINGS !== 'undefined' && LINE_SETTINGS[L.code];
+  if (set && set.mode && MODES[set.mode]) return set.mode; // chosen in the admin page (e.g. a fast "tram" that is really regional)
   const c = L.code;
   if (/^(TSF )?ICE/.test(c)) return 'ice';
   if (/^(TSF )?IC\d/.test(c)) return 'ic';
@@ -282,7 +284,7 @@ function renderFares() {
         <button class="primary" data-buy-pass="halfpass">Get HalfPass</button></div>
     </div>
     <div class="card" style="margin-top:24px"><h3>Day passes &amp; FreePass Local <small>per city · Local Day ${Math.round((1 - F.WEEKEND) * 100)}% off on weekends</small></h3>
-      <table class="fare-list day-passes"><thead><tr><th>City</th><th>City day ticket<br><small>metro &amp; tram</small></th><th>Local Day<br><small>weekday · weekend</small></th><th>FreePass Local<br><small>month · year</small></th></tr></thead><tbody>
+      <table class="fare-list day-passes"><thead><tr><th>City</th><th>City day ticket<br><small>metro, tram, Crossrail</small></th><th>Local Day<br><small>weekday · weekend</small></th><th>FreePass Local<br><small>month · year</small></th></tr></thead><tbody>
         ${ops.map(([id, o]) => { const L = F.LOCAL[id] || {}, hasCity = LINES.some(x => F.opOf(x) === id && F.CITY_MODES.has(modeOf(x)));
           return `<tr><td>${opPill(id)} ${esc(o.name.replace('Transit ', ''))}</td>
           <td>${hasCity ? money(F.CAPS.day) : '<small>no city lines</small>'}</td>
@@ -296,14 +298,14 @@ function renderFares() {
         <p><b>Every line has two prices:</b> a base fare for getting on, and a small amount per km you ride.
           Metro and trams are mostly the base fare; S-Bahn, RE, InterCity and ICE add more per km. Change trains and the next line starts its own fare.
           The price of every line is in the list below.</p>
-        <p><b>Kids:</b> 6–15 ride half price, under 6 ride free. <b>1st class:</b> ${Math.round((F.FIRST - 1) * 100)}% more, on S-Bahn, RE, Crossrail, InterCity and ICE.
+        <p><b>Kids:</b> 6–15 ride half price, under 6 ride free. <b>1st class:</b> ${Math.round((F.FIRST - 1) * 100)}% more, on S-Bahn, RE, InterCity and ICE.
           <b>ICE and long-distance trains:</b> reserve a seat for ${money(F.RESERVATION)}.</p></div></div>
       <div class="card"><h3>Fare caps <small>city lines · per person, per city operator</small></h3>
         <table class="caps"><tbody>
           ${['day', 'week', 'month'].map(p => `<tr><th>${p === 'day' ? 'Per day' : p === 'week' ? 'Per week (Mon–Sun)' : 'Per month'}</th><td>${money(F.CAPS[p])}</td></tr>`).join('')}
         </tbody></table>
-        <div class="note">Metro, tram and airport shuttle rides count. Buy single tickets for yourself and we keep count: once you hit a cap, the rest of that day, week or month on city lines is free.
-          Crossrail, S-Bahn, RE and Alta aren't capped; FreePass Local and HalfPass are made for those trips. A <b>City day ticket</b> costs the day cap up front.</div></div>
+        <div class="note">Metro, tram, Crossrail and airport shuttle rides count. Buy single tickets for yourself and we keep count: once you hit a cap, the rest of that day, week or month on city lines is free.
+          Crossrail counts too, like the Elizabeth line in London. S-Bahn, RE and Alta aren't capped; FreePass Local and HalfPass are made for those trips. A <b>City day ticket</b> costs the day cap up front.</div></div>
     </div>
     <div class="card" style="margin-top:24px"><h3>Price of every line <small>base fare + per km</small></h3>
       ${byGroup.map(({ g, ls }) => `<details class="fare-group"><summary>${groupMark(g, 20)} <b>${esc(g.full)}</b> <small>${ls.length} lines</small></summary>

@@ -263,7 +263,7 @@ function renderChoose() {
     ${passes.length ? `<div class="tk-haspass">${passes.map(p => `Your <b>${FARES.PASSES[p.product].name}${p.product === 'local' ? ' ' + p.op : ''}</b>`).join(' and ')} counts for one adult on this date.</div>` : ''}
     <div class="tk-row"><div class="tk-lbl">Ticket</div>${seg('type', types)}</div>
     <div class="tk-row"><div class="tk-lbl">Class</div>${q.noFirst
-      ? '<div class="tk-quip">Metro and trams have no classes. Everyone rides first class on the Grid.</div>'
+      ? '<div class="tk-quip">City lines have no classes. Everyone rides first class on the Grid.</div>'
       : seg('cls', [[2, '2nd class'], [1, '1st class']])}</div>
     <div class="tk-row tk-two">
       ${stepper('adults', 'Adults', '16+', o.kids ? 0 : 1)}

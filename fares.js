@@ -12,19 +12,19 @@ const FARES = (() => {
     tram:  { base: 1.75, km: 0.04, every: 10, why: 'Short hops: mostly the base price, a little for distance' },
     metro: { base: 1.50, km: 0.08, every: 6,  why: 'Low base so changing trains on the Grid costs little; distance part like BART' },
     air:   { base: 0,    km: 0,    every: 5,  why: 'Airport people movers are free (as at LAX); costs are covered by the airport' },
-    x:     { base: 2.50, km: 0.08, every: 10, why: 'Cross-city express: a bit above metro, below S-Bahn per km' },
+    x:     { base: 2.50, km: 0.08, every: 10, why: 'Cross-city express like the Elizabeth line: metro per km, $1 more to board' },
     s:     { base: 2.50, km: 0.10, every: 15, why: 'Commuter rail, close to Metrolink per km' },
     re:    { base: 3.00, km: 0.12, every: 30, why: 'Faster regional trains: slightly more than S per km' },
     ic:    { base: 8.00, km: 0.12, every: 60, why: 'Like Amtrak Pacific Surfliner: LA–San Diego about $30, clearly above RE' },
-    ice:   { base: 9.00, km: 0.16, every: 60, why: 'High speed: LA–SF about $100, cheaper than flying (use about $0.13 on lines over 850 km)' },
+    ice:   { base: 12.00, km: 0.13, every: 60, why: 'High speed, one rate on every ICE: LA–SF about $85, LA–Salt Lake about $138' },
   };
-  const FIRST = 1.5;              // 1st class surcharge, on S-Bahn, RE, Crossrail, IC and ICE
-  const FIRST_MODES = new Set(['s', 're', 'x', 'ic', 'ice']);
+  const FIRST = 1.5;              // 1st class surcharge, on S-Bahn, RE, IC and ICE
+  const FIRST_MODES = new Set(['s', 're', 'ic', 'ice']);
   const CHILD = 0.5;
   const RESERVATION = 5.00;       // seat reservation on ICE and long-distance trains
-  // Fare caps and the City day ticket cover city lines only (metro, tram, airport shuttle), per city operator.
-  // Crossrail, S-Bahn, RE and Alta always pay the fare; FreePass Local and HalfPass are for those riders.
-  const CITY_MODES = new Set(['metro', 'tram', 'air']);
+  // Fare caps and the City day ticket cover city lines only (metro, tram, airport shuttle, and Crossrail like
+  // London's Elizabeth line), per city operator. S-Bahn, RE and Alta always pay the fare; FreePass Local and HalfPass are for those riders.
+  const CITY_MODES = new Set(['metro', 'tram', 'air', 'x']);
   const CAPS = { day: 7.50, week: 28.00, month: 100.00 };
   const PASSES = {
     freepass: { name: 'FreePass', price: { day: 49, month: 390, year: 3900 },
@@ -37,10 +37,9 @@ const FARES = (() => {
 
   // FreePass Local per city operator: monthly price (annual = 10 months) and Local Day (weekends 40% off).
   // Priced from what a commuter would pay: about 30 typical regional trips a month, a Local Day about 3 trips.
-  // Palm Springs has only trams, so its city day ticket already is the day pass.
   const LOCAL = {
     TLA: { month: 190, day: 20 }, TSF: { month: 180, day: 18 }, TSD: { month: 150, day: 16 }, TSC: { month: 170, day: 22 },
-    UT: { month: 110, day: 12 }, TPS: { month: 70, day: null }, TLV: { month: 60, day: 8 },
+    UT: { month: 110, day: 12 }, TPS: { month: 70, day: 10 }, TLV: { month: 60, day: 8 },
   };
   PASSES.local.price = { month: Math.min(...Object.values(LOCAL).map(p => p.month)) }; // "from" price for lists
   const isWeekend = iso => [0, 6].includes(new Date(iso + 'T12:00').getDay());
