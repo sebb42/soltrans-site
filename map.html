@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The Grid map: every Grid and Crossrail line in Los Angeles, Tube-map style.">
+<meta property="og:title" content="The Grid map">
+<meta property="og:description" content="Every Grid and Crossrail line in Los Angeles, on one map.">
+<meta property="og:image" content="https://sebb42.github.io/soltrans-site/assets/og-home.png">
+<meta name="twitter:card" content="summary_large_image">
+<title>The Grid map · SolTrans</title>
+<link rel="icon" href="assets/icons/wave.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Serif+Display&display=swap">
+<script src="data/data.js"></script>
+<script src="data/tubemap-data.js"></script>
+<script>
+  // The map is drawn from its own frozen copy of the network (data/tubemap-data.js), so new saves don't change it;
+  // the live data stays at hand for opening the right station page.
+  if (window.TUBEMAP_DATA) { window.SOLTRANS_LIVE = window.SOLTRANS; window.SOLTRANS = window.TUBEMAP_DATA; }
+</script>
+<script src="data/settings.js"></script>
+<script src="data/shapes.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/tubemap-config.js"></script>
+<style>
+  :root { --ink: #23262b; --muted: #7a7166; --bg: #F5F0E8; --card: #fffdf9; --line: #e6ddcf; --ocean: #1A5E8A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #fff; color: var(--ink); font-family: "DM Sans", system-ui, sans-serif; overflow: hidden; }
+  #map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; user-select: none; -webkit-user-select: none; }
+  #map:active { cursor: grabbing; }
+
+  /* the map */
+  .tm-paper { fill: #fff; }
+  .tm-sea { fill: #d6ebf5; }
+  .tm-land { fill: #fff; }
+  .tm-hill { fill: #f1f2ea; }
+  .tm-river { fill: none; stroke: #c6e2f3; stroke-width: .46; stroke-linecap: round; stroke-linejoin: round; }
+  .tm-place { pointer-events: none; }
+  .tm-place.sea { fill: #7fb2cf; font-style: italic; font-weight: 500; letter-spacing: .08em; }
+  .tm-place.area { fill: #b9ab96; font-weight: 600; letter-spacing: .14em; }
+  .tm-place.hill { fill: #98a483; font-style: italic; font-weight: 500; letter-spacing: .02em; }
+  .tm-place.river { fill: #5d9cc8; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+  .tm-line { fill: none; stroke-width: .17; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s; }
+  svg.hl .tm-line:not(.on) { opacity: .15; }
+  .tm-tick { stroke-width: .17; stroke-linecap: butt; }
+  .tm-ic-c { fill: #fff; stroke: #000; stroke-width: .09; }
+  .tm-ic-o { stroke: #000; stroke-width: .5; stroke-linecap: round; }
+  .tm-ic { stroke: #fff; stroke-width: .32; stroke-linecap: round; }
+  .tm-walk-o { stroke: #000; stroke-width: .3; stroke-linecap: round; }
+  .tm-walk { stroke: #fff; stroke-width: .16; stroke-linecap: round; }
+  #map text { text-rendering: geometricPrecision; }
+  .tm-label { fill: #10226e; font-weight: 500; }
+  .tm-label.inter { font-weight: 600; }
+  .tm-line.thin { stroke-width: .09; }
+  .tm-tick.thin { stroke-width: .08; }
+  .tm-sym rect { fill: #4b5563; }
+  .tm-sym.airport rect { fill: #3f6fa8; }
+  .tm-sym.campus rect { fill: #8b3a62; }
+  .tm-sym.venue rect { fill: #c2573a; }
+  .tm-sym .f { fill: #fff; }
+  .tm-sym .g { fill: none; stroke: #fff; stroke-width: .03; stroke-linecap: round; }
+  .tm-sym .h { fill: #4b5563; }
+  .tm-area.airport { fill: #e9e8ee; }
+  .tm-area.campus { fill: #f3e6ee; }
+  .tm-place.airport { fill: #8d92a8; font-weight: 600; letter-spacing: .14em; }
+  .tm-hit { fill: transparent; cursor: pointer; }
+  .tm-editing .tm-hit.drag { fill: rgba(214, 63, 140, .25); stroke: #d63f8c; stroke-width: .05; cursor: move; }
+  .tm-editing .tm-line { cursor: pointer; }
+
+  /* chrome around it */
+  .panel { position: fixed; left: 16px; top: 16px; max-width: 330px; max-height: calc(100% - 32px); overflow: auto; background: rgba(255, 253, 249, .94);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: 0 6px 24px rgba(30, 30, 30, .08); backdrop-filter: blur(6px); }
+  .panel h1 { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; font-size: 26px; margin: 0 0 2px; }
+  .panel .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  .panel a { color: var(--ocean); }
+  .legend { list-style: none; padding: 0; margin: 0; font-size: 13px; columns: 1; }
+  .legend li { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 6px; cursor: default; }
+  .legend li:hover { background: #f3ede2; }
+  .tm-key { width: 26px; height: 6px; border-radius: 3px; flex: none; }
+  .tm-key.thin { height: 3px; }
+  .legend b { min-width: 22px; }
+  .keys { margin-top: 10px; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+  .keys svg { vertical-align: middle; margin-right: 6px; }
+  .panel details summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .zoom { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 6px; }
+  .zoom button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font: 600 18px "DM Sans", sans-serif; color: var(--ink); cursor: pointer; }
+  .credit { position: fixed; right: 70px; bottom: 16px; font-size: 11px; color: var(--muted); }
+  #tm-edit { display: none; position: fixed; right: 16px; top: 16px; width: 320px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 12px; }
+  .tm-editing #tm-edit { display: block; }
+  #tm-edit textarea { width: 100%; height: 260px; font: 11px ui-monospace, Menlo, monospace; }
+  @media (max-width: 700px) { .panel { left: 8px; right: 8px; top: 8px; max-width: none; max-height: 40%; } .panel .legend, .panel .keys { display: none; } .panel.open .legend, .panel.open .keys { display: grid; } }
+  /* inside Wave (its Map tab): just the map and the zoom buttons */
+  .embed .panel { display: none; }
+  .embed .zoom { right: 12px; bottom: 12px; }
+  .embed .zoom button { width: 44px; height: 44px; }
+</style>
+</head>
+<body>
+<script>if (window.parent !== window) document.documentElement.classList.add('embed');</script>
+<svg id="map" role="img" aria-label="Schematic map of The Grid and Crossrail"></svg>
+
+<div class="panel" id="panel">
+  <h1>The Grid</h1>
+  <p class="sub">Grid and Crossrail lines across Los Angeles and Orange County. Tap a station for its departures. <span id="asof"></span> <a href="index.html#network">Back to the website</a></p>
+  <ul class="legend" id="legend"></ul>
+  <div class="keys">
+    <div><svg width="26" height="14"><circle cx="13" cy="7" r="5" fill="#fff" stroke="#1d2433" stroke-width="1.6"/></svg>Interchange</div>
+    <div><svg width="26" height="14"><line x1="4" y1="7" x2="22" y2="7" stroke="#1d2433" stroke-width="6" stroke-linecap="round"/><line x1="4" y1="7" x2="22" y2="7" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Short walk between stations</div>
+    <div><svg width="26" height="14"><rect x="7" y="1" width="12" height="12" rx="3" fill="#4b5563"/><g transform="translate(13 7) scale(35)"><rect fill="#fff" x="-.078" y="-.125" width=".156" height=".18" rx=".035"/><rect fill="#4b5563" x="-.052" y="-.1" width=".104" height=".058" rx=".012"/><circle fill="#4b5563" cx="-.038" cy=".018" r=".014"/><circle fill="#4b5563" cx=".038" cy=".018" r=".014"/><path d="M-.045 .07l-.035 .055M.045 .07l.035 .055" stroke="#fff" stroke-width=".03" stroke-linecap="round" fill="none"/></g></svg>Change for S-Bahn, RE and InterCity trains</div>
+    <div><svg width="26" height="14"><rect x="7" y="1" width="12" height="12" rx="3" fill="#3f6fa8"/><path transform="translate(13 7) scale(35)" fill="#fff" d="M0 -0.135c.02 0 .03.02.03.05v.04l.1.06v.035l-.1-.03v.06l.035.03v.03l-.065-.02-.065.02v-.03l.035-.03v-.06l-.1.03v-.035l.1-.06v-.04c0-.03.01-.05.03-.05z"/></svg>Airport</div>
+    <div><svg width="26" height="14"><rect x="7" y="1" width="12" height="12" rx="3" fill="#8b3a62"/><g transform="translate(13 7) scale(35)" fill="#fff"><path d="M0 -0.11l.135.06L0 .01l-.135-.06z"/><path d="M-.075 -.015v.06c.04.035.11.035.15 0v-.06L0 .02z"/></g></svg>College or university</div>
+    <div><svg width="26" height="14"><rect x="7" y="1" width="12" height="12" rx="3" fill="#c2573a"/><path transform="translate(13 7) scale(35)" fill="#fff" d="M0 -.125l.035.075.08.01-.06.055.017.08L0 .055l-.072.04.017-.08-.06-.055.08-.01z"/></svg>Stadium or attraction</div>
+  </div>
+</div>
+
+<div class="zoom"><button id="tm-in" aria-label="Zoom in">+</button><button id="tm-out" aria-label="Zoom out">−</button><button id="tm-home" aria-label="Show whole map">⤢</button></div>
+
+<div id="tm-edit">
+  <b>Edit mode</b>: drag a pink junction to move it, click a line to flip its bend. Copy this into <code>tubemap-config.js</code>:
+  <textarea id="tm-edit-out" readonly></textarea>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/tubemap.js"></script>
+<script>
+  const svg = document.getElementById('map');
+  const start = () => {
+    const t0 = performance.now();
+    document.getElementById('legend').innerHTML = TubeMap.legend();
+    TubeMap.mount(svg);
+    console.log('Grid map', TubeMap.stats(), Math.round(performance.now() - t0) + ' ms');
+    if (window.SOLTRANS_LIVE) document.getElementById('asof').textContent = `Network as of ${String(DATA.saved).slice(0, 10)}.`;
+  };
+  // labels are measured on a canvas, so the label weights of DM Sans have to be loaded first
+  const fam = TUBEMAP_CONFIG.font || '"DM Sans"';
+  const fonts = document.fonts ? Promise.all(['500', '600'].map(w => document.fonts.load(`${w} 12px ${fam}`))).catch(() => {}) : Promise.resolve();
+  fonts.then(start);
+  document.getElementById('panel').addEventListener('click', e => { if (e.target.closest('h1')) e.currentTarget.classList.toggle('open'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+// What people type that isn't a station's name: sights, airports, stadiums, and cities and neighbourhoods. Used by the
+// station search (suggest in core.js), on the website and in Wave. Only positions are written down here: which station is
+// the closest is worked out from the network, so a new line changes the answer by itself.
+const PLACES = {
+  // what a place in the long list is (places-data.js, which has thousands more; it's made by tools/places/build.py)
+  KINDS: ['sight', 'museum', 'park', 'beach', 'stage', 'stadium', 'shopping', 'campus', 'hospital', 'airport', 'library', 'garden', 'casino', 'market', 'area', 'city'],
+  // [name, lat, lon, other names…], or [name, 'Station name', other names…] where the right station isn't the closest one
+  sights: [
+    ['Hollywood Sign', 'Hollywood/Highland'], ['Universal Studios Hollywood', 34.1381, -118.3534, 'universal city'], ['Griffith Observatory', 34.1184, -118.3004],
+    ['Griffith Park', 34.1366, -118.2942], ['Hollywood Bowl', 34.1122, -118.3391], ['Hollywood Walk of Fame', 34.1016, -118.3387],
+    ['TCL Chinese Theatre', 34.1020, -118.3410, 'graumans chinese theatre'], ['Dodger Stadium', 34.0739, -118.2400, 'dodgers'], ['SoFi Stadium', 33.9535, -118.3392, 'rams', 'chargers'],
+    ['Kia Forum', 33.9583, -118.3419], ['Intuit Dome', 33.9443, -118.3430, 'clippers'], ['Crypto.com Arena', 34.0430, -118.2673, 'staples center', 'lakers', 'la live'],
+    ['LA Convention Center', 34.0403, -118.2696], ['Getty Center', 34.0780, -118.4741], ['LACMA', 34.0639, -118.3592, 'los angeles county museum of art'],
+    ['La Brea Tar Pits', 34.0638, -118.3554], ['The Grove', 34.0722, -118.3576, 'original farmers market'], ['Rodeo Drive', 34.0675, -118.4011],
+    ['Venice Beach Boardwalk', 33.9850, -118.4729], ['Santa Monica Pier', 34.0083, -118.4988], ['Disneyland', 33.8121, -117.9190, 'california adventure', 'disney'],
+    ['Angel Stadium', 33.8003, -117.8827, 'angels'], ['Honda Center', 33.8078, -117.8765, 'ducks'], ["Knott's Berry Farm", 33.8443, -118.0003], ['Queen Mary', 33.7526, -118.1903],
+    ['Aquarium of the Pacific', 33.7620, -118.1968], ['Rose Bowl', 34.1613, -118.1676], ['Huntington Library', 34.1292, -118.1145], ['Caltech', 34.1377, -118.1253],
+    ['UCLA', 34.0689, -118.4452], ['University of Southern California', 34.0224, -118.2851, 'usc'], ['LA Memorial Coliseum', 34.0141, -118.2879],
+    ['Natural History Museum', 34.0170, -118.2888], ['California Science Center', 34.0158, -118.2862, 'space shuttle'], ['The Broad', 34.0545, -118.2506],
+    ['Walt Disney Concert Hall', 34.0553, -118.2498], ['Grand Central Market', 34.0508, -118.2490, 'angels flight'], ['Olvera Street', 34.0575, -118.2380],
+    ['Six Flags Magic Mountain', 34.4253, -118.5972], ['Tom Bradley International Terminal', 'LAX International Terminal', 'lax terminal b'], ['Los Angeles International Airport', 'LAX Transfer', 'la airport'],
+    ['Hollywood Burbank Airport', 34.2006, -118.3587, 'bur'], ['Long Beach Airport', 33.8177, -118.1516, 'lgb'], ['John Wayne Airport', 33.6757, -117.8682, 'sna', 'orange county airport'],
+    ['Ontario Airport', 34.0560, -117.6012, 'ont'],
+    ['San Diego Zoo', 32.7353, -117.1490], ['Balboa Park', 32.7341, -117.1446], ['SeaWorld San Diego', 32.7648, -117.2266], ['Petco Park', 32.7076, -117.1570, 'padres'],
+    ['USS Midway Museum', 32.7137, -117.1751], ['Old Town San Diego', 32.7549, -117.1976], ['San Diego Airport', 32.7338, -117.1933], ['Legoland California', 33.1262, -117.3115], ['La Jolla Cove', 32.8503, -117.2729],
+    ['Golden Gate Park', 37.7694, -122.4862], ["Fisherman's Wharf", 37.8080, -122.4177], ['Pier 39', 37.8087, -122.4098],
+    ['Alcatraz ferries', 37.8066, -122.4045], ['Oracle Park', 37.7786, -122.3893, 'giants'], ['Chase Center', 37.7680, -122.3877, 'warriors'], ['Union Square San Francisco', 37.7880, -122.4075],
+    ['Ferry Building', 37.7955, -122.3937], ['San Francisco Airport', 37.6164, -122.3863, 'sfo'], ['Oakland Airport', 37.7126, -122.2197], ['Stanford University', 37.4275, -122.1697],
+    ['UC Berkeley', 37.8719, -122.2585], ["Levi's Stadium", 37.4033, -121.9694, '49ers'],
+    ['California State Capitol', 38.5766, -121.4934], ['Golden 1 Center', 38.5802, -121.4997, 'kings'],
+    ['Temple Square', 40.7707, -111.8919], ['Salt Lake City Airport', 40.7899, -111.9791], ['University of Utah', 40.7649, -111.8421], ['Delta Center', 40.7683, -111.9011, 'jazz'],
+    ['Las Vegas Strip', 36.1147, -115.1728], ['Allegiant Stadium', 36.0909, -115.1833, 'raiders'], ['Sphere Las Vegas', 36.1208, -115.1617], ['Fremont Street', 36.1707, -115.1440], ['Las Vegas Airport', 36.0840, -115.1537, 'harry reid airport'],
+    ['Monterey Bay Aquarium', 36.6182, -121.9019], ['Cannery Row', 36.6159, -121.9002], ['Santa Cruz Beach Boardwalk', 36.9643, -122.0177], ['Hearst Castle', 35.6852, -121.1682, 'san simeon'],
+    ['The Tech Interactive', 37.3316, -121.8901, 'tech museum'], ['Winchester Mystery House', 37.3184, -121.9509], ['Computer History Museum', 37.4143, -122.0774], ['Googleplex', 37.4220, -122.0841, 'google'],
+    ['Golden Gate Bridge', 37.8078, -122.4750], ['Alcatraz Island', 37.8267, -122.4230], ['Painted Ladies', 37.7762, -122.4327, 'full house'], ['Coit Tower', 37.8024, -122.4058], ['Palace of Fine Arts', 37.8026, -122.4485],
+    ['Lombard Street', 37.8021, -122.4188, 'crooked street'], ['de Young Museum', 37.7713, -122.4687], ['California Academy of Sciences', 37.7700, -122.4663], ['Exploratorium', 37.8016, -122.3975], ['SFMOMA', 37.7857, -122.4011, 'san francisco museum of modern art'],
+    ['Moscone Center', 37.7842, -122.4016], ['Salesforce Park', 37.7897, -122.3962], ['Old Sacramento Waterfront', 38.5826, -121.5045], ['California State Railroad Museum', 38.5849, -121.5046],
+    ['Getty Villa', 34.0451, -118.5651], ['Petersen Automotive Museum', 34.0624, -118.3611], ['Academy Museum of Motion Pictures', 34.0634, -118.3609, 'oscars museum'], ['MOCA', 34.0533, -118.2506, 'museum of contemporary art'],
+    ['Hammer Museum', 34.0593, -118.4436], ['The Wiltern', 34.0615, -118.3089], ['The Greek Theatre', 34.1195, -118.2963], ['Warner Bros. Studio Tour', 34.1512, -118.3358], ['Paramount Pictures', 34.0838, -118.3209],
+    ['Venice Canals', 33.9840, -118.4663], ['Abbot Kinney Boulevard', 33.9890, -118.4625], ['The Last Bookstore', 34.0477, -118.2497], ['Watts Towers', 33.9387, -118.2411], ['Anaheim Convention Center', 33.8003, -117.9209],
+    ['San Diego Convention Center', 32.7061, -117.1622, 'comic con'], ['Hotel del Coronado', 32.6805, -117.1782], ['Gaslamp Quarter', 32.7114, -117.1600], ['Cabrillo National Monument', 32.6735, -117.2425], ['Birch Aquarium', 32.8658, -117.2506],
+    ['Caesars Palace', 36.1171, -115.1759], ['Bellagio', 36.1126, -115.1767], ['High Roller', 36.1174, -115.1683], ['Las Vegas Convention Center', 36.1310, -115.1517], ['T-Mobile Arena', 36.1028, -115.1784, 'golden knights'],
+    ['Natural History Museum of Utah', 40.7639, -111.8228], ['Red Butte Garden', 40.7664, -111.8243], ['Utah Olympic Park', 40.7114, -111.5610], ['Joshua Tree National Park', 34.0131, -116.1669],
+  ],
+  // [name, lat, lon, how far it reaches in km, other names…]: typing it lists the stations inside. The big cities are in CITY_HUBS (core.js)
+  areas: [
+    ['Pasadena', 34.1478, -118.1445, 3], ['Glendale', 34.1425, -118.2551, 3], ['Burbank', 34.1808, -118.3090, 3], ['Beverly Hills', 34.0736, -118.4004, 2], ['West Hollywood', 34.0900, -118.3617, 2, 'weho'],
+    ['Hollywood', 34.0983, -118.3267, 2], ['Culver City', 34.0211, -118.3965, 2.5], ['Santa Monica', 34.0195, -118.4912, 2.5], ['Venice', 33.9850, -118.4695, 2], ['Downtown LA', 34.0450, -118.2500, 1.5, 'dtla', 'downtown los angeles'],
+    ['Koreatown', 34.0618, -118.3005, 1.5, 'ktown'], ['Silver Lake', 34.0869, -118.2702, 1.5], ['Echo Park', 34.0782, -118.2606, 1.5], ['Los Feliz', 34.1063, -118.2848, 1.5], ['Westwood', 34.0635, -118.4455, 1.5],
+    ['Inglewood', 33.9617, -118.3531, 2.5], ['Compton', 33.8958, -118.2201, 2.5], ['Torrance', 33.8358, -118.3406, 3], ['Hawthorne', 33.9164, -118.3526, 2], ['El Segundo', 33.9192, -118.4165, 2],
+    ['Manhattan Beach', 33.8847, -118.4109, 2], ['Redondo Beach', 33.8492, -118.3884, 2.5], ['Sherman Oaks', 34.1511, -118.4490, 2], ['Van Nuys', 34.1899, -118.4514, 2.5], ['Studio City', 34.1396, -118.3871, 2],
+    ['North Hollywood', 34.1872, -118.3813, 2.5, 'noho'], ['Encino', 34.1517, -118.5214, 2.5], ['Northridge', 34.2381, -118.5301, 3], ['San Fernando', 34.2819, -118.4390, 2.5], ['El Monte', 34.0686, -118.0276, 2.5],
+    ['Alhambra', 34.0953, -118.1270, 2], ['San Gabriel', 34.0961, -118.1058, 2], ['Monterey Park', 34.0625, -118.1228, 2], ['Arcadia', 34.1397, -118.0353, 2.5], ['Monrovia', 34.1443, -118.0019, 2], ['Pomona', 34.0551, -117.7500, 3.5],
+    ['Whittier', 33.9792, -118.0328, 3], ['Downey', 33.9401, -118.1332, 2.5], ['Norwalk', 33.9022, -118.0817, 2.5], ['Cerritos', 33.8583, -118.0648, 2.5], ['Lakewood', 33.8536, -118.1340, 2.5], ['San Pedro', 33.7361, -118.2922, 3],
+    ['Anaheim', 33.8366, -117.9143, 4], ['Santa Ana', 33.7455, -117.8677, 3.5], ['Irvine', 33.6846, -117.8265, 5], ['Fullerton', 33.8704, -117.9242, 3], ['Huntington Beach', 33.6603, -117.9992, 4], ['Newport Beach', 33.6189, -117.9298, 4],
+    ['Malibu', 34.0259, -118.7798, 5], ['Riverside', 33.9806, -117.3755, 4], ['Ontario', 34.0633, -117.6509, 4], ['Santa Barbara', 34.4208, -119.6982, 4], ['Ventura', 34.2805, -119.2945, 4],
+    ['La Jolla', 32.8328, -117.2713, 3], ['Chula Vista', 32.6401, -117.0842, 4], ['Berkeley', 37.8715, -122.2730, 3], ['Palo Alto', 37.4419, -122.1430, 3], ['Fremont', 37.5485, -121.9886, 4], ['Santa Clara', 37.3541, -121.9552, 3],
+    ['Park City', 40.6461, -111.4980, 4], ['Provo', 40.2338, -111.6585, 4],
+  ],
+  // a word about stations whose names look alike; up moves one up or down the list
+  notes: {
+    'LAX International Terminal': { note: 'International flights', up: 0.6 }, 'LAX Terminals 1, 2, 3': { up: 0.5 }, 'LAX Terminals 5, 6, 7': { up: 0.5 },
+    'LAX Transfer': { note: 'Change here for trains', up: 0.4 }, 'LAX Parking P1 & P7': { note: 'Parking, no terminal', up: -5 }, 'LAX Cargo': { note: 'Freight, no terminal', up: -6 },
+  },
+};

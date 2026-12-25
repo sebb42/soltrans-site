@@ -1,0 +1,26 @@
+// California heritage: a song for every tribute. The site doesn't carry the recordings: each song opens on Spotify or
+// YouTube (a search for title and artist, so it always finds the real thing). SF_SONG greets trips into San Francisco.
+const HERITAGE_SONGS = {
+  rail: { title: 'Oh! Susanna', artist: 'Stephen Foster', year: 1848,
+    why: ['The Forty-Niners rewrote it into their own Gold Rush song and sang it all the way to California.', 'Los buscadores de oro del 49 la convirtieron en su propia canción y la cantaron todo el camino hasta California.'] },
+  chinatown: { title: 'Mo Li Hua (Jasmine Flower)', artist: 'Traditional', year: null,
+    why: ['One of the best-loved Chinese folk songs, more than two hundred years old.', 'Una de las canciones populares chinas más queridas, con más de doscientos años.'] },
+  watts: { title: 'Better Git It in Your Soul', artist: 'Charles Mingus', year: 1959,
+    why: ['Mingus grew up in Watts while Rodia was still building his towers down the street.', 'Mingus creció en Watts mientras Rodia todavía levantaba sus torres en la misma calle.'] },
+  route66: { title: '(Get Your Kicks on) Route 66', artist: 'Nat King Cole Trio', year: 1946,
+    why: ['Bobby Troup wrote it while driving the road itself, west to Los Angeles.', 'Bobby Troup la escribió manejando por la misma carretera, rumbo a Los Ángeles.'] },
+  hollywood: { title: 'Hooray for Hollywood', artist: 'from Hollywood Hotel', year: 1937,
+    why: ['The town\'s own theme song. They still play it at the Oscars.', 'El himno del propio Hollywood. Todavía suena en los Óscar.'] },
+  littletokyo: { title: 'Kenji', artist: 'Fort Minor', year: 2005,
+    why: ['Mike Shinoda tells his own family\'s story of the camps, with his father and aunt speaking in it.', 'Mike Shinoda cuenta la historia de su propia familia en los campos, con la voz de su padre y su tía.'] },
+  berkeley: { title: 'The Times They Are a-Changin\'', artist: 'Bob Dylan', year: 1964,
+    why: ['Out that year. Joan Baez sang to the students on the steps of Sproul Hall before they went in.', 'Salió ese año. Joan Baez les cantó a los estudiantes en las escaleras de Sproul Hall antes de que entraran.'] },
+  blackcat: { title: 'For What It\'s Worth', artist: 'Buffalo Springfield', year: 1966,
+    why: ['Written about the protests on the Sunset Strip that same winter, a few miles down the same boulevard.', 'Escrita sobre las protestas en el Sunset Strip ese mismo invierno, unos kilómetros más abajo en el mismo bulevar.'] },
+  summer: { title: 'San Francisco (Be Sure to Wear Flowers in Your Hair)', artist: 'Scott McKenzie', year: 1967,
+    why: ['John Phillips wrote it for the Monterey Pop Festival, and it became the anthem that brought a generation to the Haight.', 'John Phillips la escribió para el Monterey Pop Festival y se volvió el himno que trajo a toda una generación al Haight.'] },
+  chicano: { title: 'Whittier Blvd', artist: 'Thee Midniters', year: 1965,
+    why: ['East LA\'s own band, named for the boulevard the Chicano Moratorium marched down in 1970.', 'La banda del propio Este de LA, con el nombre del bulevar por donde marchó la Moratoria Chicana en 1970.'] },
+  castro: { title: 'You Make Me Feel (Mighty Real)', artist: 'Sylvester', year: 1978,
+    why: ['Sylvester lived in the Castro, and his disco anthem came out the same year as the flag.', 'Sylvester vivía en el Castro, y su himno disco salió el mismo año que la bandera.'] },
+};
