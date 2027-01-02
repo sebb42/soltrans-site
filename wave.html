@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wave · SolTrans</title>
+<meta name="description" content="Which train, from which platform, and do you have a ticket? Plan, ride and pay across the SolTrans network.">
+<meta property="og:title" content="Wave: the SolTrans app">
+<meta property="og:description" content="Your next train, its platform and your ticket. Or check in, ride, check out, and Wave charges the best fare.">
+<meta property="og:image" content="https://sebb42.github.io/soltrans-site/assets/og-home.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f4ecdf" data-dark="#161411">
+<script src="js/theme.js"></script>
+<script src="js/lang.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wave">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/wave.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/wave-180.png">
+<link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/wave.css">
+<link rel="stylesheet" href="css/trains.css">
+<link rel="stylesheet" href="css/la2016.css">
+<script defer src="js/icons.js"></script>
+<script defer src="js/version.js"></script>
+<script defer src="data/data.js"></script>
+<script defer src="data/settings.js"></script>
+<script defer src="data/shapes.js"></script>
+<script defer src="data/access.js"></script>
+<script defer src="js/planner.js"></script>
+<script defer src="js/fares.js"></script>
+<script defer src="js/tickets.js"></script>
+<script defer src="js/pages.js"></script>
+<script defer src="js/live.js"></script>
+<script defer src="js/access.js"></script>
+<script defer src="vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+<aside class="about">
+  <img src="assets/icons/wave.svg" width="64" height="64" alt="">
+  <h1>Wave</h1>
+  <p>The SolTrans app. Your next train, its platform and your ticket, first. Or just check in, ride and check out:
+    Wave works out the best fare for you.</p>
+  <p class="small">On your phone, open this page and choose <b>Add to Home Screen</b> to install it.</p>
+  <p class="small"><a href="index.html">← SolTrans website</a></p>
+</aside>
+<div class="phone" id="phone">
+  <div class="app">
+    <main class="view" id="view"></main>
+    <a class="ridebar" id="rideBar" href="#ride" hidden></a>
+    <nav class="tabs" id="tabs" aria-label="Wave">
+      <a href="#plan" data-tab="plan"><span class="ti" data-icon="route"></span><span>Plan</span></a>
+      <a href="#map" data-tab="map"><span class="ti" data-icon="map"></span><span>Map</span></a>
+      <a href="#ride" data-tab="ride"><span class="ti" data-icon="contactless"></span><span>Ride</span><i class="ride-dot" id="rideDot"></i></a>
+      <a href="#tickets" data-tab="tickets"><span class="ti" data-icon="confirmation_number"></span><span>Tickets</span></a>
+      <a href="#settings" data-tab="settings"><span class="ti" data-icon="settings"></span><span>Settings</span></a>
+    </nav>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="layer" id="layer"></div>
+  <div id="modalRoot"></div>
+</div>
+<script defer src="js/places.js"></script>
+<script defer src="js/core.js"></script>
+<script defer src="js/door.js"></script>
+<script defer src="js/trains.js"></script>
+<script defer src="js/sunny.js"></script>
+<script defer src="js/choose.js"></script>
+<script defer src="js/saved.js"></script>
+<script defer src="js/northpole.js"></script>
+<script defer src="js/la2016.js"></script>
+<script defer src="js/thanks.js"></script>
+<script defer src="js/wave.js"></script>
+<script defer src="vendor/gsap/gsap.min.js"></script>
+<script defer src="js/board.js"></script>
+</body>
+</html>

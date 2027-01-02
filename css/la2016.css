@@ -1,0 +1,70 @@
+/* Easter eggs (js/la2016.js): Los Angeles, 2016. Wave only */
+html[data-year="2016"] { --bg: #fbe9e6; --card: #fff8f5; --line: #efcfcf; --hair: #f5dedc; --muted: #6f5765; --body: #4d3b49; --ink: #2c1d33;
+  --ocean: #6a3d8f; --ocean-text: #6a3d8f; --deep: #3a1f5c; --deep-2: #5f3a86; --on-deep-2: #dcc3e6; --amber-btn: #b03a68; --amber: #c44a78; --amber-tint: #fde6ec; --gold: #ffb067; --chg: #fde6ec;
+  --sunset: linear-gradient(90deg, #ffb36b 0 25%, #ff7a85 25% 50%, #c65a9f 50% 75%, #6a3d8f 75%); }
+html[data-year="2016"][data-theme="dark"] { --bg: #1a1122; --card: #251a30; --line: #44324f; --hair: #33253d; --muted: #b9a3bd; --body: #e2d4e2; --ink: #f8ecf4;
+  --ocean-text: #d9a8f0; --deep: #34195a; --deep-2: #55327d; --amber: #f07fa6; --amber-tint: #3d2036; --chg: #3d2036; }
+html[data-year="2016"] .hello, html[data-year="2016"][data-theme="dark"] .hello { background: linear-gradient(180deg, #4b3a8c 0%, #8a4b9c 34%, #d4587f 68%, #f08a6a 100%); }
+html[data-year="2016"][data-theme="dark"] .hello { filter: brightness(.85); }
+html[data-year="2016"] .hello { padding-bottom: 32px; }
+/* an old photo: a light leak from the corner, and the date in the camera's orange */
+html[data-year="2016"] .hello::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 0 100%, rgba(255, 210, 150, .4), transparent 55%); pointer-events: none; }
+html[data-year="2016"] .hello::after { content: "5 20 '16"; position: absolute; left: 16px; bottom: 10px; color: #ffe0ae; font: 700 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-shadow: 0 0 5px rgba(255, 120, 40, .9); }
+
+/* golden hour: the sky glows, slowly */
+.hello.golden { background: linear-gradient(180deg, #355f8c 0%, #9a5f86 34%, #dc6a4d 66%, #f7a531 100%); }
+html[data-theme="dark"] .hello.golden { background: linear-gradient(180deg, #1f3f63 0%, #6d4570 34%, #b5523c 68%, #d9862c 100%); }
+.hello.golden .sun { width: 86px; height: 86px; right: 56px; bottom: -34px; background: #ffe0a0; box-shadow: 0 0 60px 18px rgba(255, 196, 100, .75); }
+@media (prefers-reduced-motion: no-preference) { .hello.golden .sun { animation: glow 5s ease-in-out infinite alternate; } @keyframes glow { to { box-shadow: 0 0 90px 34px rgba(255, 186, 90, .9); } } }
+
+.hit.la16 { margin: 0; background: linear-gradient(100deg, #6a3d8f, #b8407f 60%, #cf4f5f); color: #fff; }
+.hit.la16 b, .hit.la16 small { color: #fff; }
+
+/* 8:24 PM */
+.conn.mamba { --card: #4a2076; --line: #8a63b0; background: linear-gradient(120deg, #552583, #3c1a63); border-color: #fdb927; box-shadow: inset 0 0 0 1px #fdb927; }
+.conn.mamba, .conn.mamba .t, .conn.mamba .t2, .conn.mamba .in, .conn.mamba .len, .conn.mamba .c3 b, .conn.mamba .c3 span, .conn.mamba .ends, .conn.mamba .ends span { color: #ffe3a0; }
+.conn.mamba .t, .conn.mamba .t2, .conn.mamba .c3 b { color: #fdb927; }
+.conn.mamba .pl, .conn.mamba .pl *, .conn.mamba .c3 .pl { color: var(--gold-ink); }
+.conn.mamba .best { background: #fdb927; color: #2f1450; }
+.connw:has(.mamba) .cstar { color: #fdb927; }
+
+/* the hill at night: over the page, never in the way of a tap */
+.la-night { position: absolute; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; background: linear-gradient(180deg, rgba(20, 16, 66, .82) 0%, rgba(58, 36, 110, .55) 45%, rgba(120, 58, 130, .25) 72%, rgba(18, 13, 51, .5) 100%); transition: opacity .9s; }
+.la-night.bye { opacity: 0; }
+.la-night svg { position: absolute; left: 0; width: 100%; }
+.la-night .stars { top: 0; height: 60%; fill: #fff; }
+.la-night .hill { bottom: 0; height: 34%; min-height: 190px; }
+@media (prefers-reduced-motion: no-preference) {
+  .la-night { animation: dusk .9s; } @keyframes dusk { from { opacity: 0; } }
+  .la-night .stars circle { animation: twinkle 1.8s ease-in-out infinite alternate; } @keyframes twinkle { from { opacity: .25; } }
+  .la-night .pair { animation: sway 3.2s ease-in-out infinite alternate; } @keyframes sway { from { transform: translateX(-13px); } to { transform: translateX(12px); } }
+  .la-night .her { transform-box: fill-box; transform-origin: 50% 100%; animation: lean 1.6s ease-in-out infinite alternate; }
+  .la-night .him { transform-box: fill-box; transform-origin: 50% 100%; animation: lean 1.6s ease-in-out infinite alternate-reverse; } @keyframes lean { from { transform: rotate(-9deg); } to { transform: rotate(8deg); } }
+}
+
+/* something wild on the map */
+.critter { cursor: pointer; }
+.critter span { position: relative; display: block; width: 58px; height: 58px; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .35)); }
+.critter svg { width: 100%; height: 100%; }
+.critter .ring { position: absolute; left: 2px; bottom: -4px; width: 54px; height: 20px; border-radius: 50%; border: 3px solid #f7a531; background: rgba(247, 165, 49, .25); }
+@media (prefers-reduced-motion: no-preference) {
+  .critter span { animation: hop 1.1s cubic-bezier(.3, 0, .6, 1) infinite alternate; } @keyframes hop { to { transform: translateY(-9px); } }
+  .critter.caught span { animation: caught 1s cubic-bezier(.4, 0, .7, .2) forwards; } @keyframes caught { 35% { transform: translateY(-26px) scale(1.25) rotate(-8deg); } to { transform: translateY(8px) scale(0) rotate(300deg); } }
+  .critter.caught .ring { animation: ringout 1s ease-out forwards; } @keyframes ringout { to { transform: scale(2.2); opacity: 0; } }
+}
+.critters { display: flex; gap: 6px; }
+.critters i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg); font-style: normal; font-weight: 700; color: var(--muted); }
+.critters svg { width: 34px; height: 34px; }
+.list:has(> [data-x="la2016"]), .list:has(> .set > .critters) { margin-top: 10px; }
+.conn.mamba .jb .wk { color: #ffe3a0; }
+
+/* the thank-you page (js/thanks.js) */
+.pop.thanks { overflow-y: auto; }
+.pop.thanks .pop-x { position: sticky; float: right; top: 10px; margin: 10px 10px 0 0; right: auto; z-index: 1; }
+.thanks .th { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
+.thanks .th svg { width: 76px; height: 76px; }
+.thanks h3 { margin: 0; font: 700 19px/1.2 var(--display); color: var(--ink); }
+.thanks small { color: var(--muted); font-size: 13px; }
+.thanks .th p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.45; }
+.thanks .th-la { margin: 0; padding: 14px; border-radius: var(--r); background: linear-gradient(100deg, #1A5E8A, #8a4a6a 55%, #b04c31); color: #fff; font-size: 15px; line-height: 1.45; }
+.thanks .th-by { margin: 12px 0 0; color: var(--muted); font-size: 13px; }

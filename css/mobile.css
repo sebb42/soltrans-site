@@ -1,0 +1,89 @@
+/* Phones only. index.html loads this file with media="(max-width: 760px)", so nothing here can touch the desktop
+   layout. It comes after site.css and tidies the phone layout: a bottom tab bar instead of the scrolling menu, a
+   compact journey form, departure boards that fit the screen, and nothing sticking out past the edge. */
+
+/* ---------- header: one tidy row; the menu moves to the tab bar at the bottom ---------- */
+.nav { display: none; }
+.bar { flex-wrap: nowrap; padding-bottom: 10px; }
+.hdr-tools { margin-left: auto; }
+.wallet-link { font-size: 0; gap: 0; padding: 8px 10px; }
+.wallet-link .tk-count { font-size: 11px; }
+.wave-link img { width: 28px; height: 28px; }
+
+/* ---------- bottom tab bar ---------- */
+.tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
+  background: var(--card);
+  border-top: 1px solid var(--line); padding: 4px max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+.tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 4px; border: 0; background: none;
+  font: inherit; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: none; cursor: pointer; border-radius: var(--r-s);
+  -webkit-tap-highlight-color: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabbar svg { width: 22px; height: 22px; flex: none; }
+.tabbar .on { color: var(--navy); }
+.tabbar .on svg { stroke-width: 2.4; }
+body { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+.leaflet-control-container .leaflet-bottom { bottom: 0; }
+
+/* "More": a sheet that slides up over the tab bar */
+.tab-sheet { position: fixed; inset: 0; z-index: 999; display: flex; flex-direction: column; justify-content: flex-end;
+  background: rgba(20, 24, 40, .35); opacity: 0; pointer-events: none; transition: opacity .18s; }
+.tab-sheet.open { opacity: 1; pointer-events: auto; }
+.tab-sheet .tab-sheet-in { background: var(--card); border-radius: var(--radius) var(--radius) 0 0; padding: 8px 8px calc(70px + env(safe-area-inset-bottom));
+  transform: translateY(16px); transition: transform .18s; box-shadow: 0 -8px 30px rgba(0, 0, 0, .15); }
+.tab-sheet.open .tab-sheet-in { transform: none; }
+.tab-sheet .grip { width: 40px; height: 4px; border-radius: var(--r-s); background: var(--line); margin: 4px auto 8px; }
+.tab-sheet a { display: block; padding: 13px 16px; font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; border-radius: var(--radius); }
+.tab-sheet a.on { color: var(--navy); background: var(--bg); }
+.tab-sheet a + a { border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .tab-sheet, .tab-sheet .tab-sheet-in { transition: none; } }
+
+/* ---------- journey form: swap button beside From/To instead of on its own row ---------- */
+.pform, .pform.quick { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+.pform.one, .pform.quick.board-q { grid-template-columns: minmax(0, 1fr); }
+.pform > .pfield { grid-column: 1; min-width: 0; }
+.pform > .ptime, .pform > .primary { grid-column: 1 / -1; }
+.ptime .when button { font-size: 13px; padding: 4px 12px; }
+.pform > .swap, .pform.quick > .swap { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: center; margin: 18px 0 0; }
+
+/* iPhone date and time fields keep their own width unless told otherwise, and stick out of the card */
+input[type="time"], input[type="date"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%;
+  min-width: 0; box-sizing: border-box; text-align: left; min-height: 46px; }
+input[type="time"]::-webkit-date-and-time-value, input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+/* the timetable settings are for whoever runs the network, not for riders */
+.tt-controls.assume { display: none; }
+
+/* ---------- departure boards: one compact row per train, nothing cut off ---------- */
+.board-head { padding: 16px 16px 12px; gap: 10px; }
+.board-head h2 { font-size: 21px; }
+.board-clock { font-size: 26px; }
+.board-t, .board-t tbody { display: block; width: 100%; }
+.board-t thead { display: none; }
+.board-t tbody tr { display: grid; grid-template-columns: 62px 68px minmax(0, 1fr) minmax(46px, auto); grid-template-areas: "tm ln d in" "tm ln d pl";
+  column-gap: 10px; row-gap: 2px; align-items: center; padding: 11px 14px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.board-t tbody tr:nth-child(even) { background: rgba(255, 255, 255, .025); }
+.board-t td, .board-t tbody tr:nth-child(even) td, .board-t tbody tr:hover td { display: block; padding: 0 !important; border: 0; width: auto; background: none; }
+.board-t td.tm, .board-t td.pl, .board-t td.in { width: auto; }
+.board-t td.tm { grid-area: tm; font-size: 16px; }
+.board-t td:nth-child(2) { grid-area: ln; min-width: 0; overflow: hidden; }
+.board-t .linetag .surf { display: none; }
+.board-t td:nth-child(3) { grid-area: d; min-width: 0; }
+.board-t td.pl { grid-area: pl; text-align: right; }
+.board-t td.in { grid-area: in; text-align: right; font-size: 15px; }
+.board-t .plat { font-size: 11px; padding: 1px 6px; }
+.board-t .dest { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-t .via { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.board-t .np-date { display: block; font-size: 10px; }
+.board-foot { padding: 10px 16px; }
+.seg.board-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: auto; align-self: stretch; }
+.seg.board-modes button { padding: 8px 6px; }
+
+/* ---------- smaller fixes ---------- */
+/* Network: the filter chips were squeezed to half their height */
+.chips { flex-shrink: 0; padding-bottom: 12px; }
+/* line pages: the five numbers in three short columns */
+.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat { padding: 9px 10px; }
+.stat .k { font-size: 11px; }
+.stat .v { font-size: 17px; }
+/* direction switch: long station names shrink instead of running off */
+.seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

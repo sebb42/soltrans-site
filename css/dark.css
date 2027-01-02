@@ -1,0 +1,151 @@
+/* Dark mode, for the website and Wave. js/theme.js sets <html data-theme="dark"> (from the system setting, or the
+   Light / Dark / Auto choice). Most colours come from the palette variables, so this swaps those first, then
+   fixes the few places that use a fixed light colour. Load it after site.css, heritage.css and wave.css.
+   Night on the coast: warm charcoal like sand after sunset; the ocean and clay stay, with lighter shades for text. */
+html[data-theme="dark"] {
+  --bg: #161411;
+  --card: #201d19;
+  --line: #3a342d;
+  --hair: #2c2823;
+  --ink: #f1ebe1;
+  --body: #d8cfc2;
+  --muted: #a89d8e;        /* 6:1 on the cards */
+  /* the ocean, navy and terracotta stay as they are: they're backgrounds under white text. Text in those colours
+     gets the lighter --ocean-text / --clay-text instead (the lists at the end). */
+  --ocean-text: #8cc3ea;
+  --clay-text: #f0a07e;
+  --deep: #0c2a40;
+  --amber: #d98a3a;
+  --amber-tint: #33271a;
+  --adobe: #221e1a;
+  --clay-tint: #33231c;
+  --sand: #b89a66;
+  --sage: #8fb07d;
+  --dusk: #171b33;
+  --dusk-2: #221e42;
+  /* status colours, used below */
+  --ok-bg: rgba(70, 190, 115, .15);   --ok-ink: #84d9a1;
+  --warn-bg: rgba(230, 165, 20, .15); --warn-ink: #f0c463;
+  --info-bg: rgba(100, 140, 245, .17); --info-ink: #a7beff;
+  --bad-bg: rgba(235, 80, 100, .16);  --bad-ink: #ff9fae;
+  --surf-bg: rgba(30, 150, 190, .16); --surf-ink: #7fd0ea;
+}
+
+/* ---------- surfaces ---------- */
+html[data-theme="dark"] header { background: linear-gradient(180deg, #24201b, #1d1a16); }
+html[data-theme="dark"] .nav a,
+html[data-theme="dark"] .nav-more-btn,
+html[data-theme="dark"] .prefs-btn { color: var(--muted); }
+html[data-theme="dark"] .nav a:hover,
+html[data-theme="dark"] .nav-more-btn:hover, html[data-theme="dark"] .drop.open .nav-more-btn,
+html[data-theme="dark"] .prefs-btn:hover, html[data-theme="dark"] .drop.open .prefs-btn { background: rgba(201, 100, 63, .16); color: var(--clay-text); }
+html[data-theme="dark"] .nav a.on, html[data-theme="dark"] .nav-more-btn.on { color: #fff; }
+html[data-theme="dark"] .menu, html[data-theme="dark"] .prefs-menu { background: #26221d; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .wallet-link { background: var(--card); }
+html[data-theme="dark"] .seg { background: rgba(255, 255, 255, .06); }
+html[data-theme="dark"] .seg button { color: var(--muted); }
+html[data-theme="dark"] .seg button.on { background: #3a342d; color: #f3b394; box-shadow: none; }
+html[data-theme="dark"] .search input:focus { background-color: var(--card); }
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { background-color: var(--card); color: var(--ink); }
+html[data-theme="dark"] .stop.term .rail::after { box-shadow: inset 0 0 0 4px var(--card); }
+html[data-theme="dark"] .leaflet-host { background: #1e1c19; }
+html[data-theme="dark"] .trip-photo { background: #2c2823; }
+html[data-theme="dark"] .hero-scene, html[data-theme="dark"] .head-scene, html[data-theme="dark"] .trip-art { border-color: #3a342d; }
+html[data-theme="dark"] .tile-wave { border-color: #4a3428; }
+html[data-theme="dark"] .mtn-col.winter { background: linear-gradient(180deg, #1c2a36, var(--card) 60%); }
+html[data-theme="dark"] .mtn-col.summer { background: linear-gradient(180deg, #33281a, var(--card) 60%); }
+html[data-theme="dark"] .dev-stats div { background: rgba(255, 255, 255, .04); }
+html[data-theme="dark"] .dev code { background: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .dev-card a:not(.btn-link) { text-decoration-color: rgba(140, 195, 234, .4); }
+html[data-theme="dark"] .dev-json { background: #0f1222; }
+html[data-theme="dark"] .kind-film { --ev: #c9c3b8; }
+html[data-theme="dark"] .ec-when { color: color-mix(in srgb, var(--ev) 70%, #fff); }
+html[data-theme="dark"] .tk-overlay { background: rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .hx-box { background: var(--card); }
+html[data-theme="dark"] .hx-stamp .r2 { fill: #2c2823; stroke: #5a5146; }
+html[data-theme="dark"] .hx-stamp .r1 { stroke: #5a5146; }
+
+/* accent text: brighter than the accent backgrounds, so links and headings read well on charcoal.
+   Plain links (no class) only, and with no weight (:where), so every styled link keeps its own colour. */
+:where(html[data-theme="dark"] a:not([class])) { color: var(--ocean-text); }
+html[data-theme="dark"] .brand { color: #e9f1f7; }
+html[data-theme="dark"] header .brand-name span { color: var(--clay-text); }
+html[data-theme="dark"] .row-title .surf, html[data-theme="dark"] .linetag .surf { color: #4fb8dc; }
+
+/* ---------- status colours ---------- */
+html[data-theme="dark"] .tag, html[data-theme="dark"] .pill.good, html[data-theme="dark"] .acc-pill.full,
+html[data-theme="dark"] .tk-fare-row em, html[data-theme="dark"] .v2-conn .tag { background: var(--ok-bg); color: var(--ok-ink); }
+html[data-theme="dark"] .tag.few, html[data-theme="dark"] .pill.works { background: var(--info-bg); color: var(--info-ink); }
+html[data-theme="dark"] .tag.cheap { background: var(--warn-bg); color: var(--warn-ink); }
+html[data-theme="dark"] .tag.alt { background: #33294a; color: #cdbdf0; }
+html[data-theme="dark"] .pill.minor, html[data-theme="dark"] .acc-pill.partial { background: var(--warn-bg); color: var(--warn-ink); }
+html[data-theme="dark"] .pill.severe, html[data-theme="dark"] .acc-pill.none { background: var(--bad-bg); color: var(--bad-ink); }
+html[data-theme="dark"] .status-strip, html[data-theme="dark"] .tk-haspass { background: var(--ok-bg); color: var(--ok-ink); }
+html[data-theme="dark"] .status-strip.warn, html[data-theme="dark"] .v2-status, html[data-theme="dark"] .acc-alert { background: var(--warn-bg); color: var(--warn-ink); }
+html[data-theme="dark"] .surf-note { background: var(--surf-bg); color: var(--surf-ink); }
+html[data-theme="dark"] .acc-list .acc-ok::before { background: var(--ok-bg); color: var(--ok-ink); }
+html[data-theme="dark"] .acc-list .acc-no::before { background: var(--bad-bg); color: var(--bad-ink); }
+html[data-theme="dark"] .acc-list .acc-ramp::before { background: var(--warn-bg); color: var(--warn-ink); }
+html[data-theme="dark"] .acc-note.ramp { background: var(--warn-bg); color: var(--warn-ink); }
+html[data-theme="dark"] .acc-note.no { background: var(--bad-bg); color: var(--bad-ink); }
+html[data-theme="dark"] .lift-s { color: var(--ok-ink); }
+html[data-theme="dark"] .lifts .down .lift-s { color: var(--bad-ink); }
+html[data-theme="dark"] .lifts .down .lift-l { background: #b3263e; }
+html[data-theme="dark"] .upd.works { border-left-color: #6f8ff0; } html[data-theme="dark"] .upd.severe { border-left-color: #e0485f; }
+html[data-theme="dark"] .v2-dep .tm i { color: #f09a5e; }
+
+/* ---------- phones (mobile.css) and Wave (wave.css) ---------- */
+html[data-theme="dark"] .tabbar { border-top-color: var(--line); }
+html[data-theme="dark"] .tab-sheet-in { background: var(--card); }
+html[data-theme="dark"] body.wave { background: var(--bg); }
+@media (min-width: 760px) and (min-height: 700px) {
+  html[data-theme="dark"] body.wave { background: radial-gradient(1200px 600px at 70% 30%, #221e1a, var(--bg)); }
+}
+html[data-theme="dark"] .v2-hero { background: linear-gradient(170deg, #1f5379, #10324c 70%); }
+html[data-theme="dark"] .v2-search, html[data-theme="dark"] .v2-whenbox, html[data-theme="dark"] .v2-whenfull { box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+html[data-theme="dark"] .v2-pill.on, html[data-theme="dark"] .v2-pill.open { background: #e9f1f7; color: #10324c; border-color: #e9f1f7; }
+html[data-theme="dark"] .swipe .knob { background: #e9f1f7; }
+
+/* ---------- the theme button in Wave's greeting ---------- */
+.theme-cycle { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .28);
+  background: rgba(255, 255, 255, .12); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; }
+.theme-cycle svg { width: 17px; height: 17px; display: none; }
+html[data-theme-pref="auto"] .theme-cycle .ti-auto,
+html[data-theme-pref="dark"] .theme-cycle .ti-dark,
+html[data-theme-pref="light"] .theme-cycle .ti-light { display: block; }
+.prefs-menu .seg.three { grid-template-columns: 1fr 1fr 1fr; }
+
+/* ---------- accent text ----------
+   Every rule in site.css / wave.css / heritage.css whose text is the ocean (or navy) or terracotta, repeated here with
+   the lighter text shade. :where() adds no weight, so each keeps its own and only wins over its light rule by coming
+   later: anything more specific (a white .mode on a board, .tile-pass .hc-k) still wins. When a new rule colours text
+   with var(--ocean) / var(--navy) / var(--terracotta), add its selector here (tests/site.test.mjs checks). */
+:where(html[data-theme="dark"]) .legs summary,
+:where(html[data-theme="dark"]) .brand, :where(html[data-theme="dark"]) .welcome h1, :where(html[data-theme="dark"]) .tk-wallet-head h1,
+:where(html[data-theme="dark"]) .wave-link, :where(html[data-theme="dark"]) .page-head h1, :where(html[data-theme="dark"]) .mode,
+:where(html[data-theme="dark"]) .home-copy h1, :where(html[data-theme="dark"]) .home-plan-title, :where(html[data-theme="dark"]) .ceo .sig a,
+:where(html[data-theme="dark"]) .prose a, :where(html[data-theme="dark"]) .phint a, :where(html[data-theme="dark"]) .numbers b,
+:where(html[data-theme="dark"]) .pass-card.free .primary, :where(html[data-theme="dark"]) .link-btn,
+:where(html[data-theme="dark"]) .recent:hover, :where(html[data-theme="dark"]) .hi-head a, :where(html[data-theme="dark"]) .tp-link,
+:where(html[data-theme="dark"]) .about h2, :where(html[data-theme="dark"]) body.net-detail #back, :where(html[data-theme="dark"]) .net-row,
+:where(html[data-theme="dark"]) .primary.ghost, :where(html[data-theme="dark"]) .mtn-price, :where(html[data-theme="dark"]) .mtn-st a,
+:where(html[data-theme="dark"]) .line-fleet a, :where(html[data-theme="dark"]) .fleet-n, :where(html[data-theme="dark"]) .page-head p a,
+:where(html[data-theme="dark"]) .he-head a, :where(html[data-theme="dark"]) .ev-row:hover b, :where(html[data-theme="dark"]) .dev-card h2,
+:where(html[data-theme="dark"]) .dev-card a:not(.btn-link), :where(html[data-theme="dark"]) .dev-stats b,
+:where(html[data-theme="dark"]) .acc-stats b, :where(html[data-theme="dark"]) .desk-intro h1, :where(html[data-theme="dark"]) .desk-back,
+:where(html[data-theme="dark"]) .wv-top .back, :where(html[data-theme="dark"]) .wv-top .act, :where(html[data-theme="dark"]) .w-btn.ghost,
+:where(html[data-theme="dark"]) .wv-tabs a.on, :where(html[data-theme="dark"]) .sheet-top button,
+:where(html[data-theme="dark"]) .w-stops .st.target .nm, :where(html[data-theme="dark"]) .w-stops .off,
+:where(html[data-theme="dark"]) .receipt .amt, :where(html[data-theme="dark"]) .w-site a,
+:where(html[data-theme="dark"]) .v2-row.to .v2-v.ph, :where(html[data-theme="dark"]) .v2-swap, :where(html[data-theme="dark"]) .v2-now,
+:where(html[data-theme="dark"]) .v2-h a, :where(html[data-theme="dark"]) .v2-dep .mn, :where(html[data-theme="dark"]) .v2-link,
+:where(html[data-theme="dark"]) .v2-more, :where(html[data-theme="dark"]) .v2-station svg, :where(html[data-theme="dark"]) .v2-station em { color: var(--ocean-text); }
+:where(html[data-theme="dark"]) .trip-tag, :where(html[data-theme="dark"]) .nav a:hover, :where(html[data-theme="dark"]) .hc-k,
+:where(html[data-theme="dark"]) .nav-more-btn:hover, :where(html[data-theme="dark"]) .drop.open .nav-more-btn,
+:where(html[data-theme="dark"]) .prefs-btn:hover, :where(html[data-theme="dark"]) .drop.open .prefs-btn,
+:where(html[data-theme="dark"]) .dev-card a:not(.btn-link):hover, :where(html[data-theme="dark"]) .dev-k { color: var(--clay-text); }
+/* a filled mode icon is the colour behind a white letter: it keeps the navy (but a white one on a board stays white) */
+:where(html[data-theme="dark"]) .mode:where(.fill) { color: var(--navy); }
+/* colours that come with the content (an event's kind, a heritage moment) are mixed towards white to read on charcoal */
+html[data-theme="dark"] .eb-when { color: color-mix(in srgb, var(--ev) 55%, #fff); }
+html[data-theme="dark"] .hx-y { color: color-mix(in srgb, var(--c) 55%, #fff); }
